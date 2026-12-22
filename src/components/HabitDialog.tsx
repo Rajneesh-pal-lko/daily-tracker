@@ -42,10 +42,11 @@ export function HabitDialog({ habit, isNew, onClose, notify }: { habit: Habit; i
     <dialog ref={ref} aria-labelledby="habit-title" onCancel={e => { e.preventDefault(); onClose(); }}>
       <form className="stack" onSubmit={submit}>
         <h2 id="habit-title">{isNew ? 'Add a habit' : 'Edit habit'}</h2>
-        <div><label htmlFor="name">Track my</label><input id="name" maxLength={60} value={draft.name} onChange={e => field({ name: e.target.value })} placeholder="Gym" list="ideas" /><datalist id="ideas">{IDEAS.map(i => <option key={i} value={i} />)}</datalist></div>
+        <div><label htmlFor="name">Track my</label><input id="name" maxLength={60} value={draft.name} onChange={e => field({ name: e.target.value })} placeholder="Gym" list="ideas" /><datalist id="ideas">{IDEAS.flatMap(g => g.ideas).map(i => <option key={i} value={i} />)}</datalist></div>
         <div><label htmlFor="goal">Goal</label><select id="goal" value={draft.goal} onChange={e => field({ goal: Number(e.target.value) })}>{[7, 6, 5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n === 7 ? 'Every day' : `${plural(n, 'day')} a week`}</option>)}</select></div>
         <div>
           <h3>Colour key</h3>
+          <p className="soft">One tap on Today uses the first colour.</p>
           {colors.map((c, i) => (
             <div className="k" key={c.row}>
               <input type="color" aria-label={`Colour ${i + 1}`} value={c.color.toLowerCase()} onChange={e => color(c.row, { color: e.target.value })} />

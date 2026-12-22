@@ -38,3 +38,12 @@ export function useToday() {
   }, []);
   return now;
 }
+
+/** The part of the address after #, so the Back button moves between screens. */
+export function useHash() {
+  return useSyncExternalStore(onHash, () => location.hash, () => '');
+}
+function onHash(fn: () => void) {
+  addEventListener('hashchange', fn);
+  return () => removeEventListener('hashchange', fn);
+}

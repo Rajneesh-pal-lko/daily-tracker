@@ -1,26 +1,32 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Habit } from '@/lib/types';
 import { newHabit } from '@/lib/constants';
-import { tracker, useToday, useTracker } from '@/lib/use-tracker';
+import type { Habit } from '@/lib/types';
+import { tracker, useHash, useToday, useTracker } from '@/lib/use-tracker';
 import { Connect } from './Connect';
 import { HabitDialog } from './HabitDialog';
-import { Habits } from './Habits';
 import { Journal } from './Journal';
-import { Month } from './Month';
+import { Progress } from './Progress';
+import { Settings } from './Settings';
 import { SyncStatus } from './SyncStatus';
 import { Today } from './Today';
-import { Hero, Screen } from './ui';
+import { Icon, Screen } from './ui';
 import { Year } from './Year';
 
-const TABS = ['Today', 'Month', 'Year', 'Journal', 'Habits'] as const;
-type Tab = (typeof TABS)[number];
+const TABS = [
+  { id: 'today', name: 'Today', icon: 'M5 5h14v14H5zM8.5 12l2.5 2.5 4.5-5' },
+  { id: 'year', name: 'Year', icon: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z' },
+  { id: 'progress', name: 'Progress', icon: 'M5 20v-6M12 20V9M19 20V4' },
+  { id: 'journal', name: 'Journal', icon: 'M6 4h12v16H6zM9.5 9h5M9.5 13h5' },
+] as const;
+type Tab = (typeof TABS)[number]['id'] | 'settings';
 export type Notify = (text: string, undo?: () => void) => void;
 
 export function App() {
   const state = useTracker();
   const now = useToday();
-  const [tab, setTab] = useState<Tab>('Today');
+  const hash = useHash().slice(1);
+  const tab: Tab = TABS.find(t => t.id === hash)?.id ?? (hash === 'settings' ? 'settings' : 'today');
   /* null means "today", so the page moves on by itself after midnight. */
   const [picked, setPicked] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ habit: Habit; isNew: boolean } | null>(null);
@@ -38,37 +44,43 @@ export function App() {
       navigator.serviceWorker.register(`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/sw.js`).catch(() => {});
   }, []);
 
-  const go = (t: Tab) => { setTab(t); scrollTo(0, 0); };
+  /* A connect link holds the private key, so it leaves the address bar as soon as it has been read. */
+  const { mode, data, loaded } = state;
+  useEffect(() => {
+    if (mode !== 'boot' && location.hash.startsWith('#connect=')) history.replaceState(null, '', location.pathname);
+  }, [mode]);
+
+  const go = (t: Tab) => { location.hash = t; scrollTo(0, 0); };
   const pickDay = (d: string) => setPicked(d === now ? null : d);
-  const openDay = (d: string) => { pickDay(d); go('Today'); };
+  const openDay = (d: string) => { pickDay(d); go('today'); };
   const add = () => setEditing({ habit: newHabit(), isNew: true });
   const edit = (habit: Habit) => setEditing({ habit, isNew: false });
-  const leave = () => { if (tracker.disconnect()) go('Today'); else notify('Some changes are not in your sheet yet. Wait until they are saved.'); };
+  const leave = () => { if (tracker.disconnect()) go('today'); else notify('Some changes are not in your sheet yet. Wait until they are saved.'); };
 
-  const { mode, data, loaded } = state;
   const ready = (mode === 'live' || mode === 'sample') && loaded;
   const props = { data, now };
 
   let screen;
   if (mode === 'new') screen = <Connect notify={notify} />;
   else if (!ready) screen = (
-    <Screen hero={<Hero title="My daily tracker" text="Opening your tracker…" />}>
+    <Screen title="My daily tracker" text="Opening your tracker…">
       {state.failed === 'load' && <div className="card stack"><h2>Could not open your Google Sheet</h2><p>{state.error}</p>
         <div className="chips"><button type="button" className="btn" onClick={() => tracker.retry()}>Try again</button><button type="button" className="btn alt" onClick={leave}>Connect again</button></div></div>}
     </Screen>
   );
-  else if (tab === 'Today') screen = <Today {...props} date={picked ?? now} onDate={pickDay} onAdd={add} />;
-  else if (tab === 'Month') screen = <Month {...props} onOpenDay={openDay} />;
-  else if (tab === 'Year') screen = <Year {...props} onAdd={add} onEdit={edit} notify={notify} />;
-  else if (tab === 'Journal') screen = <Journal data={data} onOpenDay={openDay} />;
-  else screen = <Habits data={data} onAdd={add} onEdit={edit} onLeave={mode === 'live' ? leave : undefined} />;
+  else if (tab === 'today') screen = <Today {...props} date={picked ?? now} onDate={pickDay} onAdd={add} onManage={() => go('settings')} />;
+  else if (tab === 'year') screen = <Year {...props} onAdd={add} onEdit={edit} onOpenDay={openDay} notify={notify} />;
+  else if (tab === 'progress') screen = <Progress {...props} onOpenDay={openDay} />;
+  else if (tab === 'journal') screen = <Journal data={data} onOpenDay={openDay} />;
+  else screen = <Settings {...props} live={mode === 'live'} onAdd={add} onEdit={edit} onLeave={leave} />;
 
   return (
     <>
-      <header className="bar"><div className="wrap top">
+      <header className="bar"><div className="wrap">
         <div className="brand">My daily tracker</div>
-        {ready && <nav aria-label="Sections">{TABS.map(t => <button type="button" key={t} aria-current={t === tab ? 'page' : undefined} onClick={() => go(t)}>{t}</button>)}</nav>}
+        {ready && <nav aria-label="Sections">{TABS.map(t => <button type="button" key={t.id} aria-current={t.id === tab ? 'page' : undefined} onClick={() => go(t.id)}><Icon d={t.icon} size={22} />{t.name}</button>)}</nav>}
         <SyncStatus state={state} onLeave={leave} />
+        {ready && <button type="button" className="gear" aria-label="Settings" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><Icon d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5" size={22} /></button>}
       </div></header>
       {screen}
       {editing && <HabitDialog key={editing.habit.id} {...editing} onClose={() => setEditing(null)} notify={notify} />}

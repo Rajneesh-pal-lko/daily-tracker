@@ -16,9 +16,14 @@ async function connect(page: Page, key: string) {
   await page.getByLabel('Connection key').fill(key);
   await page.getByRole('button', { name: 'Connect', exact: true }).click();
 }
-const saved = (page: Page) => expect(page.getByText('Saved in your Google Sheet')).toBeVisible({ timeout: 15_000 });
+const saved = (page: Page) => expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 15_000 });
 const tab = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name }).click();
-const choice = (page: Page, group: string, name: string) => page.getByRole('group', { name: group, exact: true }).getByRole('button', { name, exact: true });
+const settings = (page: Page) => page.getByRole('button', { name: 'Settings', exact: true }).click();
+const tap = (page: Page, habit: string) => page.getByRole('button', { name: `Mark ${habit}: ` }).click();
+async function choose(page: Page, habit: string, name: string) {
+  await page.getByRole('button', { name: `Other choices for ${habit}` }).click();
+  await page.getByRole('group', { name: `Choices for ${habit}` }).getByRole('button', { name, exact: true }).click();
+}
 
 test.beforeEach(({ page }) => { page.on('pageerror', e => { throw e; }); });
 
@@ -33,23 +38,23 @@ test('a year of habits: connect, mark, edit, lose the connection, read back', as
   await page.getByRole('button', { name: 'Gym', exact: true }).click();
   await page.getByRole('button', { name: 'No sugar', exact: true }).click();
   await page.getByRole('button', { name: 'Start with 2 habits' }).click();
-  await choice(page, 'Gym', 'Done').click();
-  await choice(page, 'Mood', 'Good').click();
-  await page.getByLabel('Note').fill('=1+1 <b>hi</b>');
+  await tap(page, 'Gym');
+  await page.getByRole('group', { name: 'Mood' }).getByRole('button', { name: 'Good', exact: true }).click();
+  await page.getByLabel('One line about it').fill('=1+1 <b>hi</b>');
   await saved(page);
   expect(sheet.habits().slice(1).map(r => r[1])).toEqual(['Gym', 'No sugar']);
   expect(sheet.log()[0]!.slice(1, 4)).toEqual(['Good', '=1+1 <b>hi</b>', 'Done']);
 
   net.down = true;
-  await page.getByRole('button', { name: 'Previous day' }).click();
-  await choice(page, 'No sugar', 'Partly').click();
-  await expect(page.getByText('Not in your sheet yet')).toBeVisible();
+  await page.getByRole('button', { name: 'Previous week' }).click();
+  await choose(page, 'No sugar', 'Partly');
+  await expect(page.getByText('Not saved yet, retrying')).toBeVisible();
   net.down = false;
   await saved(page);
   expect(sheet.log()).toHaveLength(2);
   expect(sheet.log()[0]![4]).toBe('Partly');
 
-  await tab(page, 'Habits');
+  await settings(page);
   await page.getByRole('button', { name: 'Edit Gym' }).click();
   await page.getByLabel('Meaning 1').fill('Partly');
   await page.getByRole('button', { name: 'Save habit' }).click();
@@ -62,7 +67,8 @@ test('a year of habits: connect, mark, edit, lose the connection, read back', as
   expect(sheet.habits()[1]![1]).toBe('No sugar');
 
   await tab(page, 'Year');
-  await page.locator('.yr .now').click();
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'No sugar' }).click();
+  await page.locator('.grid .now').click();
   await saved(page);
   expect(sheet.log()[1]![4]).toBe('Done');
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -70,14 +76,19 @@ test('a year of habits: connect, mark, edit, lose the connection, read back', as
   expect(sheet.log()[1]![4]).toBe('');
 
   sheet.log()[1]![4] = 'not done';
+  await settings(page);
   await page.getByRole('button', { name: 'Refresh' }).click();
-  await expect(page.locator('.yr .now')).toHaveAttribute('aria-label', /Not done/);
+  await saved(page);
+  await page.goBack();
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'No sugar' }).click();
+  await expect(page.locator('.grid .now')).toHaveAttribute('aria-label', /Not done/);
 
   await page.reload();
   await saved(page);
-  await expect(page.getByLabel('Note')).toHaveValue('=1+1 <b>hi</b>');
+  await tab(page, 'Today');
+  await expect(page.getByLabel('One line about it')).toHaveValue('=1+1 <b>hi</b>');
 
-  await tab(page, 'Habits');
+  await settings(page);
   await page.getByRole('button', { name: 'Disconnect' }).click();
   await expect(page.getByLabel('Connection key')).toHaveValue('');
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
@@ -94,8 +105,8 @@ test('opens without internet after one visit, and saves once it is back', async 
   net.down = true;
   await context.setOffline(true);
   await page.reload();
-  await choice(page, 'Gym', 'Done').click();
-  await expect(page.getByText('Not in your sheet yet')).toBeVisible();
+  await tap(page, 'Gym');
+  await expect(page.getByText('Not saved yet, retrying')).toBeVisible();
   net.down = false;
   await context.setOffline(false);
   await saved(page);
@@ -107,14 +118,38 @@ test('sample data: every screen works and nothing is wider than the page', async
   page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
   await page.goto('./');
   await page.getByRole('button', { name: 'Try it with sample data' }).click();
-  for (const name of ['Today', 'Month', 'Year', 'Journal', 'Habits']) {
+  for (const name of ['Today', 'Year', 'Progress', 'Journal']) {
     await tab(page, name);
     await expect(page.getByRole('navigation').getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
   }
+  await settings(page);
+  await expect(page.getByRole('link', { name: 'Add to calendar' })).toHaveAttribute('href', /^https:\/\/calendar\.google\.com\//);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: test.info().outputPath('Settings.png') });
+  await tab(page, 'Year');
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Gym' }).click();
+  await page.screenshot({ path: test.info().outputPath('Habit.png'), fullPage: true });
   await tab(page, 'Journal');
   await page.getByLabel('Search your notes').fill('squats');
   await expect(page.locator('.entry').first()).toContainText('squats');
   expect(problems).toEqual([]);
+});
+
+test('a second device connects from the code of the first, and the key leaves the address', async ({ page, context }) => {
+  const sheet = fakeSheet();
+  await open(context, sheet);
+  const code = encodeURIComponent(btoa(JSON.stringify([LINK, sheet.key()])));
+  await page.goto(`./#connect=${code}`);
+  await expect(page.getByLabel('Connection key')).toHaveValue(sheet.key());
+  expect(page.url()).not.toContain('connect=');
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  await page.screenshot({ path: test.info().outputPath('Connect.png') });
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'What do you want to track?' })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('First.png') });
+  await settings(page);
+  await page.getByRole('button', { name: 'Show code' }).click();
+  await expect(page.getByRole('img', { name: 'Code to connect another device' })).toBeVisible();
 });

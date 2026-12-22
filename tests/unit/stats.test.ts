@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newHabit } from '@/lib/constants';
 import { addDays, addMonths, monday } from '@/lib/dates';
-import { rate, streak } from '@/lib/stats';
+import { dayShare, patterns, rate, streak } from '@/lib/stats';
 import type { TrackerData } from '@/lib/types';
 
 const NOW = '2027-03-10'; // a Wednesday
@@ -27,9 +27,14 @@ describe('daily streak', () => {
   it('counts done and partly, and a blank today does not break it', () => {
     expect(streak(habit(), log('NDDPDDDDD.'), NOW)).toMatchObject({ run: 8, best: 8, unit: 'day' });
   });
-  it('is broken by a missed or blank day, and keeps the best', () => {
+  it('forgives one missed or blank day a week without counting it', () => {
+    expect(streak(habit(), log('DDDDNDDDDD'), NOW)).toMatchObject({ run: 9, best: 9 });
+    expect(streak(habit(), log('DD.DDDDDN.'), NOW)).toMatchObject({ run: 0, best: 7 });
+    expect(streak(habit(), log('D.DDDDDDN.'), NOW)).toMatchObject({ run: 7, best: 7 });
+  });
+  it('is broken by a second miss within a week, and keeps the best', () => {
     expect(streak(habit(), log('DDDDN.DDDD'), NOW)).toMatchObject({ run: 4, best: 4 });
-    expect(streak(habit(), log('DDDDDDNDDN'), NOW)).toMatchObject({ run: 0, best: 6 });
+    expect(streak(habit(), log('DDDDDDNDDN'), NOW)).toMatchObject({ run: 0, best: 8 });
   });
   it('is not broken by a rest day', () => {
     expect(streak(habit(), log('DDDRDDDDDD'), NOW).run).toBe(9);
@@ -60,5 +65,29 @@ describe('rate', () => {
   });
   it('is null before the habit started', () => {
     expect(rate(habit(), {}, '2027-02-01', '2027-02-28', NOW)).toBeNull();
+  });
+});
+
+describe('all habits together', () => {
+  const water = { ...habit(), id: 'w' }, gym = { ...habit(3), id: 'g' };
+  const day = (v: Record<string, string>, mood?: string) => ({ [NOW]: { v, mood } });
+
+  it('scores a day, leaving out rest days and unmarked habits that are not daily', () => {
+    expect(dayShare([water, gym], {}, NOW)).toBeNull();
+    expect(dayShare([water, gym], day({ w: 'Done' }), NOW)).toBe(1);
+    expect(dayShare([water, gym], day({ g: 'Done' }), NOW)).toBe(0.5);
+    expect(dayShare([water, gym], day({ w: 'Partly', g: 'Rest' }), NOW)).toBe(0.5);
+    expect(dayShare([gym], day({ g: 'Rest' }), NOW)).toBe(1);
+  });
+  it('finds patterns only when there is enough to go on', () => {
+    const data: TrackerData['log'] = {};
+    for (let i = 1; i <= 42; i++) {
+      const d = addDays(NOW, -i), sunday = new Date(`${d}T12:00`).getDay() === 0;
+      data[d] = { v: { w: sunday ? 'Not done' : 'Done' }, mood: sunday ? 'Low' : 'Good' };
+    }
+    const found = patterns([water], data, NOW);
+    expect(found.weekdays?.worst).toEqual({ day: 0, share: 0 });
+    expect(found.mood).toEqual({ good: 1, bad: 0 });
+    expect(patterns([water], log('DDDDD'), NOW)).toEqual({ weekdays: null, mood: null });
   });
 });

@@ -28,8 +28,11 @@ export const MOODS = [
 ];
 
 export const IDEAS = [
-  'Gym', '10,000 steps', 'Drink 8 glasses of water', 'Sleep by 11 pm', 'Read 10 pages', 'Meditate',
-  'No sugar', 'No junk food', 'No-spend day', 'Deep work hour', 'Learn a skill', 'Call family',
+  { group: 'Health', ideas: ['Gym', '10,000 steps', 'Drink 8 glasses of water', 'Sleep by 11 pm'] },
+  { group: 'Mind', ideas: ['Read 10 pages', 'Meditate', 'Gratitude', 'No phone first hour'] },
+  { group: 'Work and money', ideas: ['Deep work hour', 'Learn a skill', 'No-spend day', 'Plan tomorrow'] },
+  { group: 'Home and people', ideas: ['Make the bed', 'Cook at home', 'Call family', 'Tidy 15 minutes'] },
+  { group: 'Break a habit', ideas: ['No sugar', 'No junk food', 'No smoking', 'Less social media'] },
 ];
 
 export const newId = () => 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);

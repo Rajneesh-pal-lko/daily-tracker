@@ -71,6 +71,9 @@ export class Tracker {
     return browserStore.set('connect', conn);
   }
 
+  /** For setting up another device. */
+  connection() { return this.storage ? browserStore.get<SheetConnection>('connect') : null; }
+
   sample() { this.set({ ...BOOT, mode: 'sample', data: sampleData(), loaded: true }); }
 
   /** Forgets the connection on this device. Refuses while something is unsaved. */
