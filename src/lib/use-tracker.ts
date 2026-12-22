@@ -1,15 +1,16 @@
 'use client';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { today } from './dates';
-import { goalOp, monthlyOp, readPlan, removeGoalOp, type Goal } from './plan';
+import { extrasOp, goalOp, readPlan, removeGoalOp, type Goal } from './plan';
 import { Tracker } from './tracker';
+import type { Habit } from './types';
 
 export const tracker = new Tracker();
 
 /* Each of these starts from the newest copy of what it changes. */
 export const saveGoal = (goal: Goal) => tracker.change(goalOp(tracker.getState().data, goal), 50);
 export const removeGoal = (id: string) => tracker.change(removeGoalOp(tracker.getState().data, id), 50);
-export const setMonthly = (habit: string, times = 0) => tracker.change(monthlyOp(tracker.getState().data, habit, times), 50);
+export const saveExtras = (habit: string, extras: Pick<Habit, 'monthly' | 'plant'>) => tracker.change(extrasOp(tracker.getState().data, habit, extras), 50);
 export function editGoal(id: string, fn: (g: Goal) => Goal) {
   const goal = readPlan(tracker.getState().data).goals.find(g => g.id === id);
   if (goal) saveGoal(fn(goal));

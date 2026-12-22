@@ -17,11 +17,13 @@ A daily habit tracker and journal. Mark each habit, colour your year square by s
 
 | Path | What it is |
 |---|---|
-| `src/components/` | One file per screen: Today, Habits, Month, Year, Progress, Journal, Settings |
+| `src/components/` | One file per screen: Today, Habits, Garden, Month, Year, Progress, Journal, Settings |
 | `src/lib/tracker.ts` | Keeps the screen and the saved data in step: instant changes, a waiting list, retries |
 | `src/lib/stats.ts` | Streaks, goal percentages and patterns |
 | `src/lib/palette.ts` | Gives each habit its own marker colour |
-| `src/lib/plan.ts`, `growth.ts` | Goals, monthly habits, and how far each goal's plant has grown |
+| `src/lib/plan.ts`, `rounds.ts`, `growth.ts` | Goals: how they are saved, when they start again, and how far each has grown |
+| `src/lib/garden.ts`, `species.ts` | What stands in the garden, and how the plants of a habit grow |
+| `src/components/plants/` | The drawings: 22 plants, each drawn from a seed number and how far it has grown |
 | `src/lib/theme.ts` | The themes. Their colours are at the top of `src/app/globals.css` |
 | `src/lib/share.ts` | The link behind the "Use it on your phone" code, and the calendar reminder |
 | `src/lib/storage/` | Where the data lives. `types.ts` is the interface and `sheet.ts` is the Google Sheets version |
@@ -37,8 +39,10 @@ Screens only use the `TrackerStorage` interface. To add another home for the dat
 - One tap on Today marks a habit with the first colour of its key. The other colours are behind the three dots.
 - A daily streak forgives one missed day a week. The missed day is not counted, and a second miss within the week starts the streak again.
 - A habit with a smaller goal, such as 3 days a week, has a streak in weeks that reached the goal.
-- A goal is a plant. Each day a linked habit is done waters it once (half for partly), and a finished one-time task waters it three times. It is fully grown when it has six sevenths of the waterings its habits plan until the finish date, so one day off a week is fine. It gets thirsty after some dry days, but never dies or shrinks.
-- Each goal and monthly habit is saved as text in the Note of its own day before 2000-01-02 in the Log tab, so an older `Code.gs` keeps them too, and two devices do not overwrite each other's goals. Leave those rows alone.
+- A goal is a plant. Each day a linked habit is done waters it once (half for partly), and a finished one-time task waters it three times. A daily habit may miss one day in seven, so a day off a week is fine. On a goal for one day, every habit and task counts once. It gets thirsty after some dry days, but never dies or shrinks.
+- A goal is for a day, a week, a month, a year or its own dates. It can start again each time, and then every round that was reached leaves a plant.
+- In the garden, daily things are flowers, weekly ones bushes, monthly ones small trees, and goals for a year great trees. A habit starts with one plant and gets more after 7, 21, 30, 66, 100, 150, 220 and 300 days of keeping it up. For a habit that is not daily, those days are worked out from how often it is planned.
+- Each goal, monthly habit and chosen plant is saved as text in the Note of its own day before 2000-01-02 in the Log tab, so an older `Code.gs` keeps them too, and two devices do not overwrite each other's goals. Leave those rows alone.
 - Rest days never count against you.
 
 ## Connect your Google Sheet

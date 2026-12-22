@@ -1,11 +1,12 @@
-import { addDays } from './dates';
-import { duePerDay, type Goal } from './plan';
+import { addDays, format } from './dates';
+import { duePerDay, isDaily, type Goal } from './plan';
+import { rounds } from './rounds';
 import { mark } from './stats';
 import type { Habit, TrackerData } from './types';
 
 /** A finished one-time task waters the plant as much as this many habit days. */
 export const STEP_WATER = 3;
-/** One day off in seven is part of the plan, so a missed day never puts the finish date out of reach. */
+/** One day off in seven is part of the plan for a daily habit, so a missed day never puts the finish date out of reach. */
 const EASE = 6 / 7;
 /** A plant looks thirsty after this many dry days, or later when its habits are not daily. It never dies. */
 const THIRSTY_AFTER = 3;
@@ -35,23 +36,25 @@ export interface Growth {
  */
 export function growth(goal: Goal, habits: Habit[], log: TrackerData['log'], now: string): Growth {
   const linked = habits.filter(h => goal.habits.includes(h.id));
+  /* On a goal for one day everything counts once: each habit, and each task. */
+  const oneDay = goal.start === goal.end, ease = goal.end >= addDays(goal.start, 6) ? EASE : 1, perStep = oneDay ? 1 : STEP_WATER;
   let water = 0, due = 0, dueByNow = 0, last = '', span = 0;
   const totals: number[] = [];
 
   for (let d = goal.start; d <= goal.end || d <= now; d = addDays(d, 1)) {
     if (d <= goal.end) {
       span++;
-      for (const h of linked) due += duePerDay(h, d);
+      for (const h of linked) due += oneDay ? 1 : duePerDay(h, d) * (isDaily(h) ? ease : 1);
       if (d < now) dueByNow = due;
     }
     if (d > now) continue;
-    let today = goal.steps.filter(s => s.done === d || (d === goal.start && s.done && s.done < d)).length * STEP_WATER;
+    let today = goal.steps.filter(s => s.done === d || (d === goal.start && s.done && s.done < d)).length * perStep;
     for (const h of linked) { const k = mark(h, log, d)?.kind; today += k === 'done' ? 1 : k === 'partly' ? 0.5 : 0; }
     if (today) last = d;
     totals.push(water += today);
   }
 
-  const total = (linked.length ? Math.max(1, Math.round(due * EASE)) : 0) + goal.steps.length * STEP_WATER;
+  const total = (linked.length ? Math.max(1, Math.round(due)) : 0) + goal.steps.length * perStep;
   const share = (n: number) => (total ? Math.min(1, n / total) : 0);
   let dry: number | null = null;
   if (last) { dry = 0; for (let d = last; d < now; d = addDays(d, 1)) dry++; }
@@ -64,13 +67,24 @@ export function growth(goal: Goal, habits: Habit[], log: TrackerData['log'], now
 
 /** The words for where a goal stands. */
 export function standing(goal: Goal, g: Growth, now: string): string {
-  if (g.grown >= 1) return 'Fully grown. You did it.';
+  if (g.grown >= 1) return goal.period === 'day' && now === goal.start ? 'Done for today.' : goal.repeat ? `Reached this ${goal.period}.` : 'Fully grown. You did it.';
   if (!g.total) return 'Link a habit or add a task to water it.';
   if (now < goal.start) return 'Planted, and waiting for its first day.';
-  if (now > goal.end) return 'The date has passed, but it still grows. Finish it, or give it a later date.';
+  if (now > goal.end) return 'The date has passed. It stays in your garden as it grew, or you can give it a later date.';
+  const more = Math.ceil(g.total - g.water);
+  if (goal.period === 'day') return `${more} to go today.`;
+  if (goal.period === 'week') return `${more} to go by ${format(goal.end, { weekday: 'long' })}.`;
   if (g.grown >= g.planned - 0.02) return 'On track.';
   let left = 0;
   for (let d = now; d <= goal.end; d = addDays(d, 1)) left++;
   const need = Math.ceil(((g.total - g.water) / left) * 7);
   return need <= g.weekly ? `A little behind. About ${need} waterings a week gets you there.` : 'Behind the plan. Every watering still counts, and you can give it a later date.';
+}
+
+export interface Rounds { now: Growth; goal: Goal; /** How far each earlier round got, oldest first. */ earlier: number[]; reached: number }
+
+/** A goal in its current round, and what became of the ones before. */
+export function allRounds(goal: Goal, habits: Habit[], log: TrackerData['log'], now: string): Rounds {
+  const list = rounds(goal, now), last = list.at(-1)!, earlier = list.slice(0, -1).map(r => growth(r, habits, log, r.end).grown);
+  return { goal: last, now: growth(last, habits, log, now), earlier, reached: earlier.filter(g => g >= 1).length };
 }

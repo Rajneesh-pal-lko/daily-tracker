@@ -98,6 +98,7 @@ function count(h: Habit, log: Log, dates: string[]) {
   }
   return { done, rest };
 }
+export const timesDone = (h: Habit, log: Log, dates: string[]) => count(h, log, dates).done;
 export const week = (h: Habit, log: Log, date: string) => count(h, log, Array.from({ length: 7 }, (_, i) => addDays(monday(date), i)));
 
 /** For a habit that is not daily: "2 of 3 this week". Empty for a daily one. */

@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { GREY, IDEAS, KIND_LABELS, MAX_COLORS, SWATCHES, plural } from '@/lib/constants';
+import { plantsOf, sizeOf } from '@/lib/garden';
 import { duePerDay, type Goal } from '@/lib/plan';
+import { SPECIES } from '@/lib/species';
 import type { Habit, KeyColor, Kind } from '@/lib/types';
-import { editGoal, setMonthly, tracker } from '@/lib/use-tracker';
+import { editGoal, saveExtras, tracker } from '@/lib/use-tracker';
 import type { Notify } from './App';
+import { PlantPicker } from './PlantPicker';
 import { Chip } from './ui';
 
 /* The sheet stores the colour key as "Done = #6FAF8B = done | …", so those two signs cannot be in a label. */
@@ -11,7 +14,7 @@ const clean = (s: string) => s.replace(/[|=]/g, '/').trim();
 
 type Row = KeyColor & { row: number };
 
-export function HabitDialog({ habit, isNew, goals, onClose, notify }: { habit: Habit; isNew: boolean; goals: Goal[]; onClose: () => void; notify: Notify }) {
+export function HabitDialog({ habit, isNew, habits, goals, onClose, notify }: { habit: Habit; isNew: boolean; habits: Habit[]; goals: Goal[]; onClose: () => void; notify: Notify }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(habit);
   const [colors, setColors] = useState<Row[]>(() => habit.key.map((k, row) => ({ ...k, was: isNew ? undefined : k.label, row })));
@@ -25,6 +28,9 @@ export function HabitDialog({ habit, isNew, goals, onClose, notify }: { habit: H
   const color = (row: number, part: Partial<KeyColor>) => setColors(cs => cs.map(c => (c.row === row ? { ...c, ...part } : c)));
   const addColor = () => setColors(cs => [...cs, { row: Math.max(...cs.map(c => c.row)) + 1, label: '', color: SWATCHES.find(s => !cs.some(c => c.color === s)) ?? GREY, kind: 'rest' }]);
 
+  /* Flowers for a daily habit, bushes for a weekly one and trees for a monthly one. */
+  const size = sizeOf(draft), plant = draft.plant && SPECIES[draft.plant].size === size ? draft.plant : plantsOf([...habits.filter(h => h.id !== habit.id && !h.archived), draft]).get(habit.id)!;
+
   const often = draft.monthly ? 'month' : draft.goal === 7 ? 'day' : 'week';
 
   function submit(e: FormEvent) {
@@ -34,11 +40,11 @@ export function HabitDialog({ habit, isNew, goals, onClose, notify }: { habit: H
     if (!draft.name.trim()) return setError('Give the habit a name.');
     if (labels.includes('')) return setError('Give every colour a meaning, or remove it.');
     if (new Set(labels).size < labels.length) return setError('Two colours have the same meaning. Make them different.');
-    const { monthly, ...rest } = draft;
+    const { monthly, plant: chosen, ...rest } = draft;
     /* The sheet only knows days per week, so a monthly habit gets the nearest number there. */
     const goal = monthly ? Math.max(1, Math.min(6, Math.round(duePerDay(draft, draft.start) * 7))) : draft.goal;
     tracker.change({ t: 'habit', habit: { ...rest, goal, name: draft.name.trim(), why: draft.why.trim(), reward: draft.reward.trim(), key } }, 50);
-    if (monthly !== habit.monthly) setMonthly(draft.id, monthly);
+    if (monthly !== habit.monthly || chosen !== habit.plant) saveExtras(draft.id, { monthly, plant: chosen });
     for (const g of goals) {
       const linked = waters.includes(g.id);
       if (linked !== before.includes(g.id)) editGoal(g.id, x => ({ ...x, habits: [...x.habits.filter(id => id !== draft.id), ...(linked ? [draft.id] : [])] }));
@@ -66,6 +72,7 @@ export function HabitDialog({ habit, isNew, goals, onClose, notify }: { habit: H
           {often === 'week' && <select aria-label="Days a week" value={draft.goal} onChange={e => field({ goal: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{plural(n, 'day')} a week</option>)}</select>}
           {often === 'month' && <select aria-label="Days a month" value={draft.monthly} onChange={e => field({ monthly: Number(e.target.value) })}>{Array.from({ length: 20 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{plural(n, 'day')} a month</option>)}</select>}</div>
         {goals.length > 0 && <div><h3>Goals it waters</h3><div className="chips" role="group" aria-label="Goals it waters">{goals.map(g => <Chip key={g.id} pressed={waters.includes(g.id)} onClick={() => setWaters(w => (w.includes(g.id) ? w.filter(x => x !== g.id) : [...w, g.id]))}>{g.name}</Chip>)}</div></div>}
+        <div><h3>In the garden</h3><PlantPicker size={size} value={plant} onPick={p => field({ plant: p })} /></div>
         <div>
           <h3>Colour key</h3>
           <p className="soft">One tap on Today uses the first colour. Done fills the square, half fills half of it.</p>

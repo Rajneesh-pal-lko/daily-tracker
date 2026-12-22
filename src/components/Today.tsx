@@ -1,18 +1,21 @@
 import { useState } from 'react';
 import { IDEAS, MOODS, newHabit, percent, plural } from '@/lib/constants';
 import { addDays, format, monday, parse } from '@/lib/dates';
-import { growth } from '@/lib/growth';
+import { allRounds, standing } from '@/lib/growth';
 import { isDaily, type View } from '@/lib/plan';
+import { isOver } from '@/lib/rounds';
+import { numberOf } from '@/lib/species';
 import { dayShare, mark, soFar, streak } from '@/lib/stats';
 import type { Habit, KeyColor } from '@/lib/types';
 import { tracker } from '@/lib/use-tracker';
 import type { Notify } from './App';
-import { Garden } from './Garden';
-import { Drop } from './Habits';
+import { GardenStrip } from './Garden';
+import { Drop, Steps } from './GoalCard';
+import { PlantArt } from './plants/PlantArt';
 import { Arrows, Chip, Face, Icon, Mark, Screen, Sign, paint } from './ui';
 
-export function Today({ data, now, date, onDate, onAdd, onManage, notify }: {
-  data: View; now: string; date: string; onDate: (d: string) => void; onAdd: () => void; onManage: () => void; notify: Notify;
+export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGarden, notify }: {
+  data: View; now: string; date: string; onDate: (d: string) => void; onAdd: () => void; onManage: () => void; onGoals: () => void; onGarden: () => void; notify: Notify;
 }) {
   const [watered, setWatered] = useState<{ id: string; n: number } | null>(null);
   const habits = data.habits.filter(h => !h.archived);
@@ -21,16 +24,18 @@ export function Today({ data, now, date, onDate, onAdd, onManage, notify }: {
   const missing = habits.filter(h => isDaily(h) && h.start < now && !data.log[yesterday]?.v[h.id]).length;
   const title = date === now ? 'Today' : date === yesterday ? 'Yesterday' : format(date, { weekday: 'long' });
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday(date), i));
+  const soon = data.plan.goals.filter(g => (g.period === 'day' || g.period === 'week') && g.start <= now && !isOver(g, now)).map(goal => ({ goal, r: allRounds(goal, data.habits, data.log, now) }));
 
   if (!habits.length) return <Screen title="What do you want to track?" text="Pick two or three to start. Small and steady works best, and you can add more any time."><FirstHabits onAdd={onAdd} /></Screen>;
 
   /** A linked habit that was just done waters its goals: say how far they have grown. */
   function done(h: Habit, k: KeyColor | undefined) {
-    const goals = data.plan.goals.filter(g => g.habits.includes(h.id) && date >= g.start);
-    if (!goals.length || (k?.kind !== 'done' && k?.kind !== 'partly')) return;
+    if (k?.kind !== 'done' && k?.kind !== 'partly') return;
     setWatered(w => ({ id: h.id, n: (w?.n ?? 0) + 1 }));
+    const goals = data.plan.goals.filter(g => g.habits.includes(h.id) && date >= g.start && !isOver(g, now));
+    if (!goals.length) return;
     const log = { ...data.log, [date]: { ...day, v: { ...day?.v, [h.id]: k.label } } };
-    notify(`Watered: ${goals.map(g => `${g.name}, ${percent(growth(g, data.habits, log, now).grown)} grown`).join('; ')}`);
+    notify(`Watered: ${goals.map(g => `${g.name}, ${percent(allRounds(g, data.habits, log, now).now.grown)} grown`).join('; ')}`);
   }
 
   return (
@@ -55,7 +60,15 @@ export function Today({ data, now, date, onDate, onAdd, onManage, notify }: {
             <button type="button" className="add" onClick={onAdd}><Icon d="M12 5v14M5 12h14" size={26} />Add a habit</button>
           </div>
         </section>
-        {data.plan.goals.length > 0 && <section aria-label="Your garden"><div className="head"><h2>Your garden</h2><button type="button" className="link" onClick={onManage}>See goals</button></div><Garden data={data} now={now} onPick={onManage} watered={watered} /></section>}
+        {date === now && soon.length > 0 && <section aria-label="Goals"><div className="head"><h2>Goals for today and this week</h2><button type="button" className="link" onClick={onGoals}>See all goals</button></div>
+          <div className="soon">{soon.map(({ goal, r }) => (
+            <article className="card" key={goal.id} aria-label={goal.name}>
+              <PlantArt plant={goal.plant} grown={[r.now.grown]} seed={numberOf(goal.id)} width={76} />
+              <div><h3>{goal.name}</h3><p className="soft">{standing(r.goal, r.now, now)}</p><div className="meter"><i style={{ width: percent(r.now.grown) }} /></div></div>
+              {goal.steps.length > 0 && <Steps goal={goal} round={r.goal} now={now} />}
+            </article>
+          ))}</div></section>}
+        <section aria-label="Your garden"><div className="head"><h2>Your garden</h2><button type="button" className="link" onClick={onGarden}>Walk through it</button></div><GardenStrip data={data} now={now} onOpen={onGarden} watered={watered} /></section>
         <section className="card day">
           <div><h2>How was the day?</h2>
             <div className="moods" role="group" aria-label="Mood">{MOODS.map(m => {

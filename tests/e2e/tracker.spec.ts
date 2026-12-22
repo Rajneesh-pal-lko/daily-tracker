@@ -18,6 +18,7 @@ async function connect(page: Page, key: string) {
 }
 const saved = (page: Page) => expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 15_000 });
 const tab = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name }).click();
+const goals = async (page: Page) => { await tab(page, 'Habits'); await page.getByRole('group', { name: 'Habits or goals' }).getByRole('button', { name: 'Goals' }).click(); };
 const settings = (page: Page) => page.getByRole('button', { name: 'Settings', exact: true }).click();
 const tap = (page: Page, habit: string) => page.getByRole('button', { name: `Mark ${habit}: ` }).click();
 async function choose(page: Page, habit: string, name: string) {
@@ -118,7 +119,7 @@ test('sample data: every screen works and nothing is wider than the page', async
   page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
   await page.goto('./');
   await page.getByRole('button', { name: 'Try it with sample data' }).click();
-  for (const name of ['Today', 'Habits', 'Month', 'Year', 'Progress', 'Journal']) {
+  for (const name of ['Today', 'Habits', 'Garden', 'Month', 'Year', 'Progress', 'Journal']) {
     await tab(page, name);
     await expect(page.getByRole('navigation').getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -162,14 +163,15 @@ test('goals: planted, watered by a habit and a task, kept in the sheet', async (
   await connect(page, sheet.key());
   await page.getByRole('button', { name: 'Gym', exact: true }).click();
   await page.getByRole('button', { name: 'Start with 1 habit' }).click();
-  await tab(page, 'Habits');
-  await page.getByRole('button', { name: 'Run 10 km' }).click();
-  await page.getByRole('button', { name: 'Plant it' }).click();
-  await expect(page.getByText('Choose at least one habit')).toBeVisible();
+  await goals(page);
+  await page.getByRole('button', { name: 'Plant a goal' }).click();
+  await page.getByRole('group', { name: 'What kind of goal' }).getByRole('button', { name: 'My own dates' }).click();
+  await page.getByLabel('I want to').fill('Run 10 km');
   await page.getByRole('group', { name: 'Habits that water it' }).getByRole('button', { name: 'Gym' }).click();
   await page.getByRole('button', { name: 'Add a task' }).click();
   await page.getByRole('textbox', { name: 'Task 1' }).fill('Buy shoes');
   await page.getByRole('group', { name: 'How long' }).getByRole('button', { name: '30 days' }).click();
+  await page.getByRole('group', { name: 'Plant' }).getByRole('button', { name: 'Banyan' }).click();
   await page.getByRole('button', { name: 'Plant it' }).click();
   const card = page.getByRole('article', { name: 'Run 10 km' });
   await expect(card).toContainText('0 of 29 waterings');
@@ -177,23 +179,79 @@ test('goals: planted, watered by a habit and a task, kept in the sheet', async (
   await tab(page, 'Today');
   await tap(page, 'Gym');
   await expect(page.getByText('Watered: Run 10 km, 3% grown')).toBeVisible();
-  await tab(page, 'Habits');
+  await goals(page);
   await card.getByLabel('Buy shoes').check();
   await expect(card).toContainText('4 of 29 waterings');
 
+  await page.getByRole('group', { name: 'Habits or goals' }).getByRole('button', { name: 'Habits' }).click();
   await page.getByRole('button', { name: 'Edit Gym' }).click();
   await page.getByRole('group', { name: 'How often' }).getByRole('button', { name: 'Monthly' }).click();
   await page.getByLabel('Days a month').selectOption('10');
+  await page.getByRole('group', { name: 'Plant' }).getByRole('button', { name: 'Maple' }).click();
   await page.getByRole('button', { name: 'Save habit' }).click();
   await expect(page.getByText('1 of 10 this month')).toBeVisible();
   await saved(page);
 
   await page.evaluate(() => localStorage.removeItem('dailytracker.data'));
   await page.reload();
+  await expect(page.getByRole('region', { name: 'Monthly' })).toContainText('1 of 10 this month');
+  await page.getByRole('button', { name: 'Edit Gym' }).click();
+  await expect(page.getByRole('button', { name: 'Maple' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await goals(page);
   await expect(card).toContainText('4 of');
-  await expect(page.getByText('1 of 10 this month')).toBeVisible();
   await tab(page, 'Journal');
   await expect(page.getByText('No notes yet.')).toBeVisible();
+});
+
+test('a daily goal is ticked on Today, and starts again the next morning', async ({ page, context }) => {
+  const sheet = fakeSheet();
+  await open(context, sheet);
+  await page.clock.setFixedTime('2027-03-05T10:00:00');
+  await connect(page, sheet.key());
+  await page.getByRole('button', { name: 'Gym', exact: true }).click();
+  await page.getByRole('button', { name: 'Start with 1 habit' }).click();
+  await goals(page);
+  await page.getByRole('region', { name: 'Daily' }).getByRole('button', { name: 'Finish one important task' }).click();
+  await page.getByRole('button', { name: 'Plant it' }).click();
+  await tab(page, 'Today');
+  const goal = page.getByRole('article', { name: 'Finish one important task' });
+  await expect(goal).toContainText('1 to go today.');
+  await goal.getByRole('checkbox').check();
+  await expect(goal).toContainText('Done for today.');
+  await saved(page);
+
+  await page.clock.setFixedTime('2027-03-06T07:00:00');
+  await page.reload();
+  await expect(goal).toContainText('1 to go today.');
+  await expect(goal.getByRole('checkbox')).not.toBeChecked();
+  await tab(page, 'Garden');
+  await expect(page.getByRole('button', { name: 'Finish one important task: 0%, reached 1×' })).toBeVisible();
+});
+
+test('garden: habits and goals grow in one place, can be watered there, and go back in time', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Try it with sample data' }).click();
+  await tab(page, 'Garden');
+  const plants = page.locator('.plot'), show = page.getByRole('group', { name: 'Show in the garden' });
+  await expect(plants).toHaveCount(11);
+  await show.getByRole('button', { name: 'Goals' }).click();
+  await expect(plants).toHaveCount(5);
+  await show.getByRole('button', { name: 'Everything' }).click();
+  await expect(page.locator('.fly')).toHaveCount(3);
+  await page.getByRole('button', { name: /^Sleep by 11 pm: / }).click();
+  await page.getByRole('button', { name: 'I did it today' }).click();
+  await expect(page.getByText('Sleep by 11 pm done.')).toBeVisible();
+  await expect(page.locator('.fly')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.fly')).toHaveCount(3);
+
+  await page.getByRole('slider').fill('10');
+  await expect(plants).toHaveCount(6);
+  await page.getByRole('button', { name: 'Watch it grow' }).click();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await expect(plants).toHaveCount(11, { timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Watch it grow' })).toBeVisible();
 });
 
 test('themes: each one works, and the choice is there before the page is drawn', async ({ page }) => {

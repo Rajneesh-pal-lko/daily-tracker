@@ -1,7 +1,9 @@
 import { DEFAULT_KEY, MOODS } from './constants';
 import { addDays, parse, today } from './dates';
 import { applyOp } from './ops';
-import { goalOp, monthlyOp, type Goal, type Plant } from './plan';
+import { extrasOp, goalOp, type Goal, type Period } from './plan';
+import { spanOf } from './rounds';
+import type { Plant } from './species';
 import type { Day, Habit, KeyColor, TrackerData } from './types';
 
 const DAYS = 355;
@@ -53,14 +55,18 @@ export function sampleData(now = today()): TrackerData {
     }
     log[date] = day;
   }
-  const goal = (id: string, name: string, plant: Plant, from: number, days: number, habits: string[], steps: Goal['steps'] = [], reward = ''): Goal =>
-    ({ id, name, plant, reward, start: addDays(now, -from), end: addDays(now, days - from - 1), habits, steps });
+  const goal = (id: string, name: string, plant: Plant, period: Period, from: number, days: number, habits: string[], steps: Goal['steps'] = [], reward = ''): Goal =>
+    ({ id, name, plant, reward, period, repeat: false, start: addDays(now, -from), end: addDays(now, days - from - 1), habits, steps });
+  /* One that starts again every day, week or month, and began some time ago. */
+  const again = (id: string, name: string, plant: Plant, period: 'day' | 'week' | 'month', from: number, habits: string[], steps: Goal['steps'] = []): Goal =>
+    ({ id, name, plant, reward: '', period, repeat: true, ...spanOf(period, addDays(now, -from)), habits, steps });
   const goals = [
-    goal('g1', 'Read 12 books', 'mango', 330, 366, ['s3'], [{ text: 'Get a library card', done: addDays(now, -320) }], 'A new bookshelf'),
-    goal('g2', 'Run 10 km', 'pine', 60, 120, ['s1', 's4'], [{ text: 'Buy running shoes', done: addDays(now, -50) }, { text: 'Sign up for a race' }], 'A weekend trip'),
-    goal('g3', 'Launch my website', 'sunflower', 40, 60, ['s6'], [{ text: 'Choose a name', done: addDays(now, -30) }, { text: 'Show it to three friends' }]),
-    goal('g4', 'Healthy skin', 'blossom', 6, 66, ['s2', 's5']),
+    goal('g1', 'Read 12 books', 'mango', 'year', 330, 366, ['s3'], [{ text: 'Get a library card', done: addDays(now, -320) }], 'A new bookshelf'),
+    goal('g2', 'Run 10 km', 'pine', 'own', 60, 120, ['s1', 's4'], [{ text: 'Buy running shoes', done: addDays(now, -50) }, { text: 'Sign up for a race' }], 'A weekend trip'),
+    again('g3', 'Calm morning', 'tulip', 'day', 24, ['s2', 's3']),
+    again('g4', 'Four workouts', 'jasmine', 'week', 60, ['s1']),
+    again('g5', 'Launch my website', 'blossom', 'month', 75, ['s6'], [{ text: 'Show it to three friends' }]),
   ];
   const data: TrackerData = { habits: rows.map(r => r.habit), log, url: '' };
-  return goals.reduce((d, g) => applyOp(d, goalOp(d, g)), applyOp(data, monthlyOp(data, 's6', 8)));
+  return goals.reduce((d, g) => applyOp(d, goalOp(d, g)), applyOp(data, extrasOp(data, 's6', { monthly: 8 })));
 }

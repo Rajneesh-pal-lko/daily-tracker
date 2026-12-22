@@ -3,13 +3,13 @@ import { newHabit } from '@/lib/constants';
 import { addDays } from '@/lib/dates';
 import { growth, standing } from '@/lib/growth';
 import { applyOp, emptyData } from '@/lib/ops';
-import { OLD_PLAN_DATE, goalOp, monthlyOp, readPlan, removeGoalOp, viewOf, type Goal } from '@/lib/plan';
+import { OLD_PLAN_DATE, extrasOp, goalOp, readPlan, removeGoalOp, viewOf, type Goal } from '@/lib/plan';
 import type { TrackerData } from '@/lib/types';
 import { fakeSheet } from '../support/fake-sheet';
 
 const START = '2027-03-01';
 const run = { ...newHabit('Run'), id: 'r', start: START };
-const goal = (part: Partial<Goal> = {}): Goal => ({ id: 'g', name: 'Run 10 km', plant: 'mango', reward: '', start: START, end: addDays(START, 13), habits: ['r'], steps: [], ...part });
+const goal = (part: Partial<Goal> = {}): Goal => ({ id: 'g', name: 'Run 10 km', plant: 'mango', reward: '', period: 'own', repeat: false, start: START, end: addDays(START, 13), habits: ['r'], steps: [], ...part });
 const did = (labels: string[]) => Object.fromEntries(labels.map((v, i) => [addDays(START, i), { v: v ? { r: v } : {} }])) as TrackerData['log'];
 
 describe('growth', () => {
@@ -62,13 +62,13 @@ describe('plan', () => {
 
   it('comes back unchanged from the sheet, with the script as it is', () => {
     const { load, save } = connect(), none = emptyData();
-    save({ t: 'habit', habit: run }, { t: 'set', date: START, id: 'r', v: 'Done' }, goalOp(none, goal({ steps })), monthlyOp(none, 'r', 4));
+    save({ t: 'habit', habit: run }, { t: 'set', date: START, id: 'r', v: 'Done' }, goalOp(none, goal({ steps })), extrasOp(none, 'r', { monthly: 4, plant: 'maple' }));
     const view = viewOf(load());
-    expect(view.plan).toEqual({ goals: [goal({ steps })], monthly: { r: 4 } });
-    expect(view.habits[0]).toMatchObject({ name: 'Run', monthly: 4 });
+    expect(view.plan).toEqual({ goals: [goal({ steps })], monthly: { r: 4 }, plants: { r: 'maple' } });
+    expect(view.habits[0]).toMatchObject({ name: 'Run', monthly: 4, plant: 'maple' });
     expect(Object.keys(view.log)).toEqual([START]);
-    save(monthlyOp(load(), 'r', 0), removeGoalOp(load(), 'g'));
-    expect(viewOf(load()).plan).toEqual({ goals: [], monthly: {} });
+    save(extrasOp(load(), 'r', {}), removeGoalOp(load(), 'g'));
+    expect(viewOf(load()).plan).toEqual({ goals: [], monthly: {}, plants: {} });
   });
   it('keeps a goal added on another device when this one still has an old copy', () => {
     const { load, save } = connect();
@@ -80,11 +80,11 @@ describe('plan', () => {
   });
   it('still reads goals saved by the first version, and can edit and remove them', () => {
     let data = old(`Goals. ${JSON.stringify({ goals: [goal(), second], monthly: { r: 4 } })}`);
-    expect(readPlan(data)).toEqual({ goals: [goal(), second], monthly: { r: 4 } });
+    expect(readPlan(data)).toEqual({ goals: [goal(), second], monthly: { r: 4 }, plants: {} });
     data = applyOp(data, goalOp(data, goal({ name: 'New name' })));
     data = applyOp(data, removeGoalOp(data, 'g2'));
-    data = applyOp(data, monthlyOp(data, 'r', 0));
-    expect(readPlan(data)).toEqual({ goals: [goal({ name: 'New name' })], monthly: {} });
+    data = applyOp(data, extrasOp(data, 'r', {}));
+    expect(readPlan(data)).toEqual({ goals: [goal({ name: 'New name' })], monthly: {}, plants: {} });
   });
   it('gives every goal a day of its own', () => {
     const data = Array.from({ length: 300 }, (_, i) => goal({ id: `x${i}` })).reduce((d, g) => applyOp(d, goalOp(d, g)), emptyData());
@@ -92,6 +92,11 @@ describe('plan', () => {
     expect(viewOf(data).log).toEqual({});
   });
   it('is empty when there is none, and skips what makes no sense', () => {
-    for (const data of [emptyData(), old('hello'), old('{"goals":[null,{"id":"a"},7],"monthly":{"r":"x","q":0}}')]) expect(readPlan(data)).toEqual({ goals: [], monthly: {} });
+    for (const data of [emptyData(), old('hello'), old('{"goals":[null,{"id":"a"},7],"monthly":{"r":"x","q":0}}')]) expect(readPlan(data)).toEqual({ goals: [], monthly: {}, plants: {} });
+  });
+  it('works out the period of a goal that was saved without one', () => {
+    const saved = ([start, end]: string[]) => readPlan(old(JSON.stringify({ goals: [{ id: 'g', name: 'x', plant: 'gone', start, end }] }))).goals[0];
+    expect([[START, START], [START, addDays(START, 6)], [START, '2027-03-31'], [START, addDays(START, 65)], ['2027-01-01', '2027-12-31']].map(d => saved(d)?.period)).toEqual(['day', 'week', 'month', 'own', 'year']);
+    expect(saved([START, START])).toMatchObject({ plant: 'mango', repeat: false });
   });
 });

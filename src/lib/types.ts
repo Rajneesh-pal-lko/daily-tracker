@@ -1,3 +1,5 @@
+import type { Plant } from './species';
+
 /** How a colour counts towards the goal. */
 export type Kind = 'done' | 'partly' | 'missed' | 'rest';
 
@@ -16,6 +18,8 @@ export interface Habit {
   goal: number;
   /** Days per month, for a habit that is not counted per week. Kept in the plan, not with the habit. */
   monthly?: number;
+  /** What it is in the garden, when chosen by hand. Kept in the plan too. */
+  plant?: Plant;
   key: KeyColor[];
   why: string;
   reward: string;
