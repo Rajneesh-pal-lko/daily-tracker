@@ -1,7 +1,10 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { browserStore } from '@/lib/browser-store';
 import { newHabit, newId } from '@/lib/constants';
 import { freshPlant } from '@/lib/garden';
+import { CALENDAR_SCRIPT, combine } from '@/lib/calendar';
+import type { Kind, Occasion } from '@/lib/occasions';
 import { viewOf, type Goal, type Period } from '@/lib/plan';
 import { withMarkers } from '@/lib/palette';
 import { SIZE_OF, firstChoice } from '@/lib/rounds';
@@ -15,6 +18,8 @@ import { HabitDialog } from './HabitDialog';
 import { Habits } from './Habits';
 import { Journal } from './Journal';
 import { Month } from './Month';
+import { OccasionDialog, startWith } from './OccasionDialog';
+import { Plans } from './Plans';
 import { Progress } from './Progress';
 import { Settings } from './Settings';
 import { SyncStatus } from './SyncStatus';
@@ -25,6 +30,7 @@ import { Year } from './Year';
 const TABS = [
   { id: 'today', name: 'Today', icon: 'M5 5h14v14H5zM8.5 12l2.5 2.5 4.5-5' },
   { id: 'habits', name: 'Habits', icon: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01' },
+  { id: 'plans', name: 'Plans', icon: 'M6 21V4h12l-2.5 4.5L18 13H6' },
   { id: 'garden', name: 'Garden', icon: 'M12 21v-9M12 14c0-5-3-7-8-7 0 5 3 7 8 7zM12 12c0-5 3-8 8-8 0 5-3 8-8 8z' },
   { id: 'month', name: 'Month', icon: 'M4 6h16v14H4zM4 11h16M8 3v4M16 3v4' },
   { id: 'year', name: 'Year', icon: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z' },
@@ -48,6 +54,9 @@ export function App() {
   const [picked, setPicked] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ habit: Habit; isNew: boolean } | null>(null);
   const [planting, setPlanting] = useState<{ goal: Goal; isNew: boolean } | null>(null);
+  const [planning, setPlanning] = useState<{ plan: Occasion; isNew: boolean } | null>(null);
+  /* Whether other events from Google Calendar show here. Kept on this device. */
+  const [events, setEvents] = useState(() => browserStore.get<boolean>('events') ?? true);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -65,7 +74,10 @@ export function App() {
 
   /* A connect link holds the private key, so it leaves the address bar as soon as it has been read. */
   const { mode, loaded } = state;
-  const data = useMemo(() => { const view = viewOf(state.data); return { ...view, habits: withMarkers(view.habits) }; }, [state.data]);
+  const { data, google } = useMemo(() => {
+    const view = viewOf(state.data), all = combine(view.occasions, state.calendar), shown = events ? all : { ...all, others: [] };
+    return { data: { ...view, occasions: all.occasions, habits: withMarkers(view.habits) }, google: shown };
+  }, [state.data, state.calendar, events]);
   useEffect(() => {
     if (mode !== 'boot' && location.hash.startsWith('#connect=')) history.replaceState(null, '', location.pathname);
   }, [mode]);
@@ -79,11 +91,13 @@ export function App() {
     const p = period === 'own' ? 'month' : period;
     setPlanting({ isNew: true, goal: { id: newId(), name, plant: freshPlant(data, SIZE_OF[p]), reward: '', period, repeat: p === 'day' || p === 'week', ...firstChoice(p, now), habits, steps: [] } });
   };
+  const addPlan = (start = now, kind: Kind = 'trip') => setPlanning({ isNew: true, plan: { id: newId(), name: '', start, end: start, time: '', place: '', note: '', todo: [], ...startWith(kind) } });
+  const editPlan = (plan: Occasion) => setPlanning({ plan, isNew: false });
   const editGoal = (goal: Goal) => setPlanting({ goal, isNew: false });
   const leave = () => { if (tracker.disconnect()) go('today'); else notify('Some changes are not in your sheet yet. Wait until they are saved.'); };
 
   const ready = (mode === 'live' || mode === 'sample') && loaded;
-  const props = { data, now };
+  const props = { data, now }, oldScript = mode === 'live' && (data.script ?? 1) < CALENDAR_SCRIPT;
 
   let screen;
   if (mode === 'new') screen = <Connect notify={notify} />;
@@ -93,14 +107,15 @@ export function App() {
         <div className="chips"><button type="button" className="btn" onClick={() => tracker.retry()}>Try again</button><button type="button" className="btn alt" onClick={leave}>Connect again</button></div></div>}
     </Screen>
   );
-  else if (tab === 'today') screen = <Today {...props} date={picked ?? now} onDate={pickDay} onAdd={() => add()} onManage={() => go('habits')} onGoals={() => go('goals')} onGarden={() => go('garden')} notify={notify} />;
+  else if (tab === 'today') screen = <Today {...props} date={picked ?? now} onDate={pickDay} onAdd={() => add()} onManage={() => go('habits')} onGoals={() => go('goals')} onGarden={() => go('garden')} google={google} onPlans={() => go('plans')} onEditPlan={editPlan} notify={notify} />;
+  else if (tab === 'plans') screen = <Plans google={google} now={now} canConnect={oldScript} onConnect={() => go('settings')} onAdd={addPlan} onEdit={editPlan} />;
   else if (tab === 'habits') screen = <Habits {...props} view={hash === 'goals' ? 'goals' : 'habits'} onView={go} onAdd={add} onEdit={edit} onAddGoal={plant} onEditGoal={editGoal} />;
   else if (tab === 'garden') screen = <Garden {...props} onEditHabit={edit} onEditGoal={editGoal} onAddGoal={plant} onAddHabit={() => add()} notify={notify} />;
-  else if (tab === 'month') screen = <Month {...props} onOpenDay={openDay} onAdd={() => add()} notify={notify} />;
+  else if (tab === 'month') screen = <Month {...props} google={google} onPlans={() => go('plans')} onOpenDay={openDay} onAdd={() => add()} notify={notify} />;
   else if (tab === 'year') screen = <Year {...props} onAdd={() => add()} onEdit={edit} onOpenDay={openDay} notify={notify} />;
   else if (tab === 'progress') screen = <Progress {...props} />;
   else if (tab === 'journal') screen = <Journal data={data} onOpenDay={openDay} />;
-  else screen = <Settings {...props} live={mode === 'live'} onLeave={leave} />;
+  else screen = <Settings {...props} live={mode === 'live'} calendar={state.calendar} events={events} onEvents={on => { setEvents(on); browserStore.set('events', on); }} onLeave={leave} />;
 
   return (
     <>
@@ -113,6 +128,7 @@ export function App() {
       <div className="page">{screen}</div>
       {editing && <HabitDialog key={editing.habit.id} {...editing} habits={data.habits} goals={data.plan.goals} onClose={() => setEditing(null)} onNewGoal={id => plant('', 'month', [id])} notify={notify} />}
       {planting && <GoalDialog key={planting.goal.id} {...planting} now={now} freshPlant={size => freshPlant(data, size)} habits={data.habits.filter(h => !h.archived)} onClose={() => setPlanting(null)} onAddHabit={() => { setPlanting(null); add(); }} notify={notify} />}
+      {planning && <OccasionDialog key={planning.plan.id} {...planning} auto={!!state.calendar?.on} onClose={() => setPlanning(null)} notify={notify} />}
       {toast && <div id="toast" role="status"><span>{toast.text}</span>{toast.undo && <button type="button" onClick={() => { toast.undo?.(); setToast(null); }}>Undo</button>}</div>}
     </>
   );

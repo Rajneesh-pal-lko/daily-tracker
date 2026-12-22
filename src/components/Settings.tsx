@@ -4,10 +4,12 @@ import { connectLink, reminderLink } from '@/lib/share';
 import { THEMES, savedTheme, setTheme } from '@/lib/theme';
 import type { TrackerData } from '@/lib/types';
 import { tracker } from '@/lib/use-tracker';
+import type { CalendarInfo } from '@/lib/calendar';
+import { GoogleCalendar } from './GoogleCalendar';
 import { Screen } from './ui';
 
-export function Settings({ data, now, live, onLeave }: {
-  data: TrackerData; now: string; live: boolean; onLeave: () => void;
+export function Settings({ data, now, live, calendar, events, onEvents, onLeave }: {
+  data: TrackerData; now: string; live: boolean; calendar: CalendarInfo | null; events: boolean; onEvents: (on: boolean) => void; onLeave: () => void;
 }) {
   const [time, setTime] = useState('21:00');
   const [theme, pick] = useState(savedTheme);
@@ -23,6 +25,7 @@ export function Settings({ data, now, live, onLeave }: {
         <div className="stack">
           <section className="card stack"><div><h2>Daily reminder</h2><p className="soft">Adds a repeating event to your Google Calendar, which then reminds you on your phone. Choose a time when you are always free.</p></div>
             <div className="chips"><input type="time" aria-label="Reminder time" value={time} onChange={e => setTime(e.target.value || '21:00')} /><a className="btn" href={reminderLink(now, time, location.href)} target="_blank" rel="noopener">Add to calendar</a></div></section>
+          {live && <GoogleCalendar data={data} calendar={calendar} events={events} onEvents={onEvents} />}
           {live && <OtherDevice />}
           {live && <section className="card stack"><h2>Google Sheet</h2>
             <div className="chips">

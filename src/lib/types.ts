@@ -41,6 +41,8 @@ export interface TrackerData {
   log: Record<string, Day>;
   /** Link to the sheet, when there is one. */
   url: string;
+  /** Version of the script in the sheet. The first one does not say. */
+  script?: number;
 }
 
 /** Every change to the tracker is one of these. Applying one twice gives the same result. */

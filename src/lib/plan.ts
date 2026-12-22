@@ -1,17 +1,11 @@
 import { addDays, daysInMonth } from './dates';
+import { GOALS_FROM, isDate, list, noteOp, parseNote, text, type Json } from './notes';
+import { readOccasions, type Occasion } from './occasions';
 import { isPlant, type Plant } from './species';
-import type { Habit, Op, TrackerData } from './types';
+import type { Habit, TrackerData } from './types';
 
-/*
- * Goals, and what the sheet has no column for in a habit, live in the log. Each is kept as a line of text in the
- * note of a day long before any habit, which every version of the sheet's script saves and returns.
- * So nobody has to change the script in their sheet, and nothing here is lost with an older one.
- *
- * Every goal has a day of its own. A device with an old copy can then only change the goal it edits,
- * and never writes over a goal that was added somewhere else in the meantime.
- */
+/* Goals, and what the sheet has no column for in a habit. They live in the notes of old days: see notes.ts. */
 const LAST_DAY = '2000-01-01';
-const FIRST_DAY = '1980-01-01', DAYS = 7000;
 /** The first version kept everything together in this note. It is still read, but no longer written. */
 export const OLD_PLAN_DATE = LAST_DAY;
 
@@ -52,27 +46,19 @@ export interface Plan {
   plants: Record<string, Plant>;
 }
 
-/** What the screens work with: the tracker, with the plan taken out of the log. */
-export type View = TrackerData & { plan: Plan };
-
-const text = (v: unknown) => (typeof v === 'string' ? v : '');
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+/** What the screens work with: the tracker, with the goals and the plans for a date taken out of the log. */
+export type View = TrackerData & { plan: Plan; occasions: Occasion[] };
 
 type Row = { goal: Goal } | { removed: string } | { habit: string; monthly: number; plant?: Plant };
 
-function parseNote(note = ''): Record<string, unknown> {
-  try { return (JSON.parse(note.slice(note.indexOf('{'))) ?? {}) as Record<string, unknown>; } catch { return {}; }
-}
-
 function readGoal(x: unknown): Goal | null {
-  const g = (x ?? {}) as Record<string, unknown>;
+  const g = (x ?? {}) as Json;
   if (!text(g.id) || !text(g.name) || !isDate(g.start) || !isDate(g.end)) return null;
   return {
     id: text(g.id), name: text(g.name), plant: isPlant(g.plant) ? g.plant : 'mango', reward: text(g.reward), start: g.start, end: g.end,
     period: PERIODS.find(p => p === g.period) ?? periodOfLength(g.start, g.end), repeat: g.repeat === true && g.period !== 'own',
     habits: list(g.habits).filter(h => typeof h === 'string'),
-    steps: list(g.steps).flatMap(s => { const { text: t, done, was } = (s ?? {}) as Record<string, unknown>; return text(t) ? [{ text: text(t), ...(isDate(done) ? { done } : {}), ...(text(was) ? { was: text(was) } : {}) }] : []; }),
+    steps: list(g.steps).flatMap(s => { const { text: t, done, was } = (s ?? {}) as Json; return text(t) ? [{ text: text(t), ...(isDate(done) ? { done } : {}), ...(text(was) ? { was: text(was) } : {}) }] : []; }),
   };
 }
 /** Goals made before they had a period, or on a device with an older version. */
@@ -89,7 +75,7 @@ export function readPlan(data: TrackerData): Plan {
   for (const [id, n] of Object.entries(old.monthly ?? {})) if (isCount(n) && n) monthly[id] = n;
 
   for (const date in data.log) {
-    if (date >= LAST_DAY) continue;
+    if (date < GOALS_FROM || date >= LAST_DAY) continue;
     const row = parseNote(data.log[date]?.note), g = readGoal(row.goal);
     if (g) goals.set(g.id, g);
     if (text(row.removed)) goals.delete(text(row.removed));
@@ -105,22 +91,11 @@ export function readPlan(data: TrackerData): Plan {
 export function viewOf(data: TrackerData): View {
   const plan = readPlan(data);
   const log = Object.fromEntries(Object.entries(data.log).filter(([date]) => date > LAST_DAY));
-  return { ...data, log, plan, habits: data.habits.map(h => ({ ...h, monthly: plan.monthly[h.id], plant: plan.plants[h.id] })) };
+  return { ...data, log, plan, occasions: readOccasions(data), habits: data.habits.map(h => ({ ...h, monthly: plan.monthly[h.id], plant: plan.plants[h.id] })) };
 }
 
-/** The day that holds something: worked out from its id, so every device finds the same one, or the next free day. */
-function dayOf(data: TrackerData, id: string): string {
-  let n = 7;
-  for (const c of id) n = (n * 31 + c.charCodeAt(0)) % DAYS;
-  for (let date = addDays(FIRST_DAY, n); ; date = addDays(date, 1)) {
-    const note = data.log[date]?.note;
-    if (!note) return date;
-    const row = parseNote(note), owner = readGoal(row.goal)?.id ?? (text(row.removed) || text(row.habit));
-    if (!owner || owner === id) return date;
-  }
-}
-
-const save = (data: TrackerData, id: string, intro: string, row: Row): Op => ({ t: 'day', date: dayOf(data, id), field: 'note', v: `${intro} (please change this on the website) ${JSON.stringify(row)}` });
+const ownerOf = (row: Json) => readGoal(row.goal)?.id ?? (text(row.removed) || text(row.habit));
+const save = (data: TrackerData, id: string, intro: string, row: Row) => noteOp(data, id, intro, row, GOALS_FROM, ownerOf);
 export const goalOp = (data: TrackerData, goal: Goal) => save(data, goal.id, 'Goal', { goal });
 export const removeGoalOp = (data: TrackerData, id: string) => save(data, id, 'Removed goal', { removed: id });
 /** What the sheet has no column for. No times a month means it is counted per week. */

@@ -1,5 +1,6 @@
 import { DEFAULT_KEY, MOODS } from './constants';
 import { addDays, parse, today } from './dates';
+import { occasionOp, type Occasion } from './occasions';
 import { applyOp } from './ops';
 import { extrasOp, goalOp, type Goal, type Period } from './plan';
 import { spanOf } from './rounds';
@@ -67,6 +68,16 @@ export function sampleData(now = today()): TrackerData {
     again('g4', 'Four workouts', 'jasmine', 'week', 60, ['s1']),
     again('g5', 'Launch my website', 'blossom', 'month', 75, ['s6'], [{ text: 'Show it to three friends' }]),
   ];
+  const plan = (id: string, kind: Occasion['kind'], name: string, from: number, part: Partial<Occasion> = {}): Occasion =>
+    ({ id, kind, name, start: addDays(now, from), end: addDays(now, from), time: '', place: '', note: '', yearly: false, remind: ['eve'], todo: [], ...part });
+  const plans = [
+    plan('p1', 'task', 'Renew the car insurance', 1),
+    plan('p2', 'function', 'Rohan and Meera’s wedding', 4, { time: '18:30', place: 'Jaipur', todo: [{ text: 'Choose clothes', done: addDays(now, -2) }, { text: 'Buy a gift' }] }),
+    plan('p3', 'trip', 'Trip to Goa', 9, { end: addDays(now, 13), place: 'Goa', note: 'Train at 6 am, coach B2', todo: [{ text: 'Book travel', done: addDays(now, -12) }, { text: 'Book a stay', done: addDays(now, -11) }, { text: 'Pack bags' }] }),
+    plan('p4', 'birthday', 'Asha’s birthday', 22, { yearly: true, todo: [{ text: 'Order a cake' }] }),
+    plan('p5', 'trip', 'Weekend in Rishikesh', -48, { end: addDays(now, -46) }),
+  ];
   const data: TrackerData = { habits: rows.map(r => r.habit), log, url: '' };
-  return goals.reduce((d, g) => applyOp(d, goalOp(d, g)), applyOp(data, extrasOp(data, 's6', { monthly: 8 })));
+  const planned = plans.reduce((d, p) => applyOp(d, occasionOp(d, p)), applyOp(data, extrasOp(data, 's6', { monthly: 8 })));
+  return goals.reduce((d, g) => applyOp(d, goalOp(d, g)), planned);
 }

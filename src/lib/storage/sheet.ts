@@ -1,3 +1,4 @@
+import { readCalendar } from '../calendar';
 import type { Op, TrackerData } from '../types';
 import type { TrackerStorage } from './types';
 
@@ -11,6 +12,7 @@ export class SheetStorage implements TrackerStorage {
 
   load() { return this.call<TrackerData>('getData'); }
   async save(ops: Op[]) { await this.call('applyOps', ops); }
+  async calendar() { return readCalendar(await this.call('calendar')); }
 
   private async call<T>(fn: string, ops?: Op[]): Promise<T> {
     let text: string;

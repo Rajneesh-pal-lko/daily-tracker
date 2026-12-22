@@ -1,3 +1,4 @@
+import type { CalendarInfo } from '../calendar';
 import type { Op, TrackerData } from '../types';
 
 /**
@@ -8,4 +9,6 @@ export interface TrackerStorage {
   load(): Promise<TrackerData>;
   /** Must be safe to repeat: after a lost connection the same changes are sent again. */
   save(ops: Op[]): Promise<void>;
+  /** The person's calendar, when this store can reach one. */
+  calendar?(): Promise<CalendarInfo>;
 }

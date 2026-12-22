@@ -6,11 +6,17 @@
  * 3. Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone).
  * 4. Give the website the web app link and the key from the Connect tab.
  *
+ * To update it later: paste the new code, save, run "setup" again and allow access. Then
+ * Deploy > Manage deployments > Edit > Version: New version > Deploy. The link stays the same.
+ *
  * "Anyone" lets the website reach this script. Every request must carry the key,
  * so keep the key private. To change it, clear the key in the Connect tab and run setup again.
  *
  * Habits tab: one row per habit. Log tab: one row per day, one column per habit.
  * Make changes on the website. Editing a tab by hand shows a warning first.
+ *
+ * Google Calendar: every plan made on the website gets an event in your own calendar, with its reminders.
+ * This script changes and deletes only the events it made. It reads the others to show them on the website.
  */
 
 var HABIT_HEAD = ['ID', 'Habit', 'Goal days/week', 'Colour key', 'Why', 'Reward', 'Start date', 'Status'];
@@ -18,6 +24,9 @@ var DEFAULT_KEY = 'Done = #6FAF8B = done | Partly = #F2C14E = partly | Not done 
 var KINDS = ['done', 'partly', 'missed', 'rest'];
 var FIXED = 3; // Date, Mood, Note columns before the habit columns in Log
 var TOP = 2;   // header row + hidden ID row in Log
+var VERSION = 2; // 2: Google Calendar
+var PLANS_FROM = '1960-01-01', PLANS_TO = '1980-01-01'; // the days in Log whose notes hold plans
+var CALENDAR_DAYS = 190, MOST_EVENTS = 600;
 
 /** Run once from the editor: creates the tabs and the connection key. */
 function setup() {
@@ -25,13 +34,14 @@ function setup() {
     var ss = book_(), sh = ss.getSheetByName('Connect') || ss.insertSheet('Connect');
     if (!text_(sh.getRange(1, 2).getValue())) {
       var key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
-      sh.getRange(1, 1, 2, 2).setNumberFormat('@').setValues([
-        ['Connection key', key],
-        ['Keep it private', 'Anyone with this key and your web app link can read and change your tracker.']
-      ]);
+      sh.getRange(1, 1).setValue('Connection key');
+      sh.getRange(1, 2).setNumberFormat('@').setValue(key);
       sh.setColumnWidth(1, 140); sh.setColumnWidth(2, 540);
     }
+    sh.getRange(2, 1, 1, 2).setValues([['Keep it private', 'Anyone with this key and your web app link can read and change your tracker, and see your Google Calendar.']]);
     guard_(ss);
+    // Plans from before this script could reach the calendar.
+    try { sendPlans_(ss, savedPlans_(ss)); } catch (err) { console.log('Google Calendar is not connected: ' + err.message); }
   });
 }
 
@@ -50,6 +60,7 @@ function doPost(e) {
     else if (req.key !== key) out = { error: 'The connection key is not right. Copy it from the Connect tab of your sheet.' };
     else if (req.fn === 'getData') out = getData_();
     else if (req.fn === 'applyOps') out = applyOps_(req.ops);
+    else if (req.fn === 'calendar') out = calendar_();
     else out = { error: 'Unknown request.' };
   } catch (err) {
     out = { error: 'The sheet could not do that: ' + err.message };
@@ -61,7 +72,7 @@ function doPost(e) {
 function getData_() {
   return locked_(function () {
     var ss = book_();
-    return { habits: readHabits_(ss), log: readLog_(ss), url: ss.getUrl() };
+    return { habits: readHabits_(ss), log: readLog_(ss), url: ss.getUrl(), script: VERSION };
   });
 }
 
@@ -76,6 +87,11 @@ function applyOps_(ops) {
       else if (op.t === 'order') orderHabits_(ss, op.ids);
     });
     SpreadsheetApp.flush();
+    // Everything is saved by now. A calendar that refuses must not make the website send it all again.
+    try {
+      sendPlans_(ss, ops.filter(function (op) { return op.t === 'day' && op.field === 'note' && op.date >= PLANS_FROM && op.date < PLANS_TO; })
+        .map(function (op) { return op.v; }));
+    } catch (err) { console.log('Google Calendar: ' + err.message); }
     return { ok: true };
   });
 }
@@ -117,7 +133,7 @@ function book_() {
  * lock out its own owner, so a warning is the strongest guard there is. The website is not affected.
  */
 function guard_(ss) {
-  ['Habits', 'Log', 'Connect'].forEach(function (name) {
+  ['Habits', 'Log', 'Connect', 'Calendar'].forEach(function (name) {
     var sh = ss.getSheetByName(name);
     if (sh && !sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).length) {
       sh.protect().setDescription('Change this on the tracker website').setWarningOnly(true);
@@ -301,6 +317,129 @@ function renameValues_(ss, id, map) {
     var v = text_(r[0]).trim();
     return [safe_(Object.prototype.hasOwnProperty.call(map, v) ? map[v] : v)];
   }));
+}
+
+/* ---------- Google Calendar ---------- */
+
+/**
+ * The website keeps each plan as text in the note of an old day, with JSON at the end:
+ * {"plan": ..., "event": what the calendar should show} or {"removed": its ID}.
+ */
+function savedPlans_(ss) {
+  var log = readLog_(ss);
+  return Object.keys(log).filter(function (d) { return d >= PLANS_FROM && d < PLANS_TO && log[d].note; }).map(function (d) { return log[d].note; });
+}
+
+/** Which event belongs to which plan. One row per plan. */
+function sentTab_(ss) {
+  var sh = ss.getSheetByName('Calendar');
+  if (!sh) {
+    sh = ss.insertSheet('Calendar');
+    sh.getRange(1, 1, 1, 3).setValues([['Plan ID', 'Event ID', 'Sent to Google Calendar']]);
+    head_(sh.getRange(1, 1, 1, 3));
+    sh.hideSheet();
+  }
+  return sh;
+}
+
+function sentRows_(sh) {
+  var last = sh.getLastRow();
+  return last < 2 ? [] : sh.getRange(2, 1, last - 1, 3).getValues().map(function (r) { return r.map(text_); });
+}
+
+/** Makes the calendar match these notes. Safe to repeat. */
+function sendPlans_(ss, notes) {
+  var latest = {};
+  notes.forEach(function (note) {
+    var row = {};
+    try { row = JSON.parse(note.slice(note.indexOf('{'))); } catch (err) { return; }
+    if (row.event && row.event.id) latest[row.event.id] = row.event;
+    else if (row.removed) latest[row.removed] = null;
+  });
+  var ids = Object.keys(latest), failed = null;
+  if (!ids.length) return;
+  var cal = CalendarApp.getDefaultCalendar(), sh = sentTab_(ss);
+  ids.forEach(function (id) { try { sendPlan_(cal, sh, id, latest[id]); } catch (err) { failed = err; } });
+  if (failed) throw failed;
+}
+
+function sendPlan_(cal, sh, id, plan) {
+  var rows = sentRows_(sh), at = rows.map(function (r) { return r[0]; }).indexOf(id);
+  var eventId = at < 0 ? '' : rows[at][1], sent = at < 0 ? '' : rows[at][2], now = plan ? JSON.stringify(plan) : '';
+  if (plan ? now === sent : at < 0) return;
+  var was = sent ? JSON.parse(sent) : {}, event = eventId ? cal.getEventById(eventId) : null;
+  if (event && !stands_(cal, event)) event = null; // deleted in Google Calendar
+
+  if (event && plan && !was.yearly && !plan.yearly) {
+    // Only what changed here, so anything else that was changed in Google Calendar stays.
+    if (was.title !== plan.title) event.setTitle(plan.title);
+    if (was.place !== plan.place) event.setLocation(plan.place);
+    if (was.text !== plan.text) event.setDescription(plan.text);
+    if (was.start !== plan.start || was.end !== plan.end || was.time !== plan.time) {
+      if (plan.time) event.setTime(moment_(cal, plan, 0), moment_(cal, plan, 60));
+      else event.setAllDayDates(day_(plan.start), day_(plan.end));
+    }
+    if (String(was.remind) !== String(plan.remind)) remind_(event, plan);
+  } else {
+    if (event && was.yearly) event.getEventSeries().deleteEventSeries();
+    else if (event) event.deleteEvent();
+    if (!plan) { sh.deleteRow(at + 2); return; }
+    event = create_(cal, plan);
+  }
+  var row = at < 0 ? Math.max(sh.getLastRow(), 1) + 1 : at + 2;
+  room_(sh, row, 3);
+  sh.getRange(row, 1, 1, 3).setNumberFormat('@').setValues([[id, event.getId(), now]]);
+}
+
+/** An event that was deleted can still be found by its ID, but not by its time. */
+function stands_(cal, event) {
+  var id = event.getId();
+  return cal.getEvents(event.getStartTime(), event.getEndTime()).some(function (e) { return e.getId() === id; });
+}
+
+function create_(cal, plan) {
+  var more = { description: plan.text, location: plan.place }, event;
+  if (plan.yearly) {
+    var rule = CalendarApp.newRecurrence().addYearlyRule();
+    event = plan.time ? cal.createEventSeries(plan.title, moment_(cal, plan, 0), moment_(cal, plan, 60), rule, more)
+      : cal.createAllDayEventSeries(plan.title, day_(plan.start), rule, more);
+  } else {
+    event = plan.time ? cal.createEvent(plan.title, moment_(cal, plan, 0), moment_(cal, plan, 60), more)
+      : cal.createAllDayEvent(plan.title, day_(plan.start), day_(plan.end), more);
+  }
+  remind_(event, plan);
+  return event;
+}
+
+function remind_(event, plan) {
+  event.removeAllReminders();
+  (plan.remind || []).slice(0, 5).forEach(function (minutes) { event.addPopupReminder(Math.min(40320, Math.max(5, minutes))); });
+}
+
+/** Days are counted in the time zone of the script, and hours in that of the calendar. */
+function day_(date) { return Utilities.parseDate(date, Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
+function moment_(cal, plan, minutes) { return new Date(Utilities.parseDate(plan.start + ' ' + plan.time, cal.getTimeZone(), 'yyyy-MM-dd HH:mm').getTime() + minutes * 60000); }
+
+/** The next months of the calendar, and which plans are in it. */
+function calendar_() {
+  try {
+    var cal = CalendarApp.getDefaultCalendar(), sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Calendar');
+    var from = new Date(Date.now() - 7 * 86400000), to = new Date(Date.now() + CALENDAR_DAYS * 86400000), plans = {}, sent = {};
+    (sh ? sentRows_(sh) : []).forEach(function (r) { plans[r[1]] = r[0]; sent[r[0]] = r[2]; });
+    var tz = cal.getTimeZone(), own = Session.getScriptTimeZone(), iso = 'yyyy-MM-dd';
+    var events = cal.getEvents(from, to).filter(function (e) { return e.getMyStatus() !== CalendarApp.GuestStatus.NO; }).slice(0, MOST_EVENTS).map(function (e) {
+      var whole = e.isAllDayEvent(), start = whole ? e.getAllDayStartDate() : e.getStartTime(), end = whole ? e.getAllDayEndDate() : e.getEndTime(), zone = whole ? own : tz;
+      return {
+        title: e.getTitle(), start: Utilities.formatDate(start, zone, iso),
+        // It ends when the next day begins, so a moment earlier is its last day.
+        end: Utilities.formatDate(new Date(Math.max(start.getTime(), end.getTime() - 60000)), zone, iso),
+        time: whole ? '' : Utilities.formatDate(start, tz, 'HH:mm'), place: e.getLocation(), repeats: e.isRecurringEvent(), plan: plans[e.getId()] || ''
+      };
+    });
+    return { on: true, from: Utilities.formatDate(from, tz, iso), to: Utilities.formatDate(to, tz, iso), events: events, sent: sent };
+  } catch (err) {
+    return { on: false, reason: err.message };
+  }
 }
 
 /* ---------- small helpers ---------- */

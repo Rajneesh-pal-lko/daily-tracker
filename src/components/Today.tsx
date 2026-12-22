@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { IDEAS, MOODS, newHabit, percent, plural } from '@/lib/constants';
+import { ahead, between } from '@/lib/agenda';
+import type { Combined } from '@/lib/calendar';
 import { addDays, format, monday, parse } from '@/lib/dates';
 import { flowerOf, habitGrowth, joined, news, plantsOf } from '@/lib/garden';
 import { allRounds, standing } from '@/lib/growth';
@@ -7,16 +9,21 @@ import { isDaily, type View } from '@/lib/plan';
 import { isOver } from '@/lib/rounds';
 import { numberOf } from '@/lib/species';
 import { dayShare, mark, soFar, streak } from '@/lib/stats';
+import type { Occasion } from '@/lib/occasions';
 import type { Habit, KeyColor } from '@/lib/types';
 import { tracker } from '@/lib/use-tracker';
 import type { Notify } from './App';
 import { GardenStrip } from './Garden';
 import { Drop, Steps } from './GoalCard';
+import { PlanCard } from './PlanCard';
 import { PlantArt } from './plants/PlantArt';
 import { Arrows, Chip, Face, Icon, Mark, Screen, Sign, paint } from './ui';
 
-export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGarden, notify }: {
-  data: View; now: string; date: string; onDate: (d: string) => void; onAdd: () => void; onManage: () => void; onGoals: () => void; onGarden: () => void; notify: Notify;
+/** Plans up to this many days away show on Today. */
+const SOON = 14;
+
+export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGarden, google, onPlans, onEditPlan, notify }: {
+  data: View; now: string; date: string; onDate: (d: string) => void; onAdd: () => void; onManage: () => void; onGoals: () => void; onGarden: () => void; google: Combined; onPlans: () => void; onEditPlan: (o: Occasion) => void; notify: Notify;
 }) {
   const [watered, setWatered] = useState<{ id: string; n: number } | null>(null);
   const habits = data.habits.filter(h => !h.archived);
@@ -26,6 +33,12 @@ export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGar
   const title = date === now ? 'Today' : date === yesterday ? 'Yesterday' : format(date, { weekday: 'long' });
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday(date), i));
   const soon = data.plan.goals.filter(g => (g.period === 'day' || g.period === 'week') && g.start <= now && !isOver(g, now)).map(goal => ({ goal, r: allRounds(goal, data.habits, data.log, now) }));
+
+  /* What is on this day, and a task that is late, comes before the habits. The next days come after them. */
+  const { next } = ahead(google.occasions, google.others, now), late = next.filter(i => i.plan && i.end < now);
+  const onDay = date === now ? [...late, ...between(google.occasions, google.others, now, now)] : between(google.occasions, google.others, date, date);
+  const coming = next.filter(i => i.start > now && i.start <= addDays(now, SOON)).slice(0, 4);
+  const card = (i: (typeof next)[number]) => <PlanCard key={i.key} item={i} now={now} short onEdit={onEditPlan} />;
 
   if (!habits.length) return <Screen title="What do you want to track?" text="Pick two or three to start. Small and steady works best, and you can add more any time."><FirstHabits onAdd={onAdd} /></Screen>;
 
@@ -55,6 +68,7 @@ export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGar
       })}</div>}>
       <div className="stack">
         {date === now && missing > 0 && <div className="nudge"><span>{missing === 1 ? 'One square is' : `${missing} squares are`} still blank from yesterday.</span><button type="button" className="link" onClick={() => onDate(yesterday)}>Fill in yesterday</button></div>}
+        {onDay.length > 0 && <section aria-label="Plans for this day"><div className="head"><h2>{date === now ? 'Plans for today' : 'Plans for this day'}</h2><button type="button" className="link" onClick={onPlans}>See all plans</button></div><div className="plan-list wide">{onDay.map(card)}</div></section>}
         <section aria-label="Habits">
           <div className="head"><h2>{marked === habits.length ? 'All coloured in. Well done.' : `${marked} of ${habits.length} coloured in`}</h2><button type="button" className="link" onClick={onManage}>Edit habits</button></div>
           <div className="tiles">
@@ -62,6 +76,7 @@ export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGar
             <button type="button" className="add" onClick={onAdd}><Icon d="M12 5v14M5 12h14" size={26} />Add a habit</button>
           </div>
         </section>
+        {date === now && coming.length > 0 && <section aria-label="Coming up"><div className="head"><h2>Coming up</h2><button type="button" className="link" onClick={onPlans}>See all plans</button></div><div className="plan-list wide">{coming.map(card)}</div></section>}
         {date === now && soon.length > 0 && <section aria-label="Goals"><div className="head"><h2>Goals for today and this week</h2><button type="button" className="link" onClick={onGoals}>See all goals</button></div>
           <div className="soon">{soon.map(({ goal, r }) => (
             <article className="card" key={goal.id} aria-label={goal.name}>

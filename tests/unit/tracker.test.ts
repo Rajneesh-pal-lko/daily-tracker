@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CalendarInfo } from '@/lib/calendar';
 import { newHabit } from '@/lib/constants';
 import { applyOp, emptyData, enqueue } from '@/lib/ops';
 import type { TrackerStorage } from '@/lib/storage/types';
@@ -92,5 +93,44 @@ describe('Tracker', () => {
     expect(t.getState().data.log['2027-01-05']?.v.g).toBe('Done');
     await vi.advanceTimersByTimeAsync(5000);
     expect(t.getState().data.log['2027-01-05']?.v.g).toBe('Done');
+  });
+
+  describe('and Google Calendar', () => {
+    const info = (reason = ''): CalendarInfo => ({ on: !reason, reason, from: '2027-01-01', to: '2028-01-01', events: [], sent: {} });
+    const plan: Op = { t: 'day', date: '1960-01-01', field: 'note', v: '{}' };
+    const settle = () => vi.advanceTimersByTimeAsync(700);
+
+    it('does not ask a sheet with the first script', async () => {
+      const calendar = vi.fn(async () => info());
+      const t = new Tracker(() => ({ ...storage, calendar }));
+      await t.connect(conn); await settle();
+      expect(calendar).not.toHaveBeenCalled();
+      expect(t.getState().calendar).toBeNull();
+    });
+
+    it('asks once, again after a plan was saved but not after a habit, and forgets it when disconnected', async () => {
+      stored.script = 2;
+      const calendar = vi.fn(async () => info());
+      const t = new Tracker(() => ({ ...storage, calendar }));
+      await t.connect(conn); await settle();
+      expect(calendar).toHaveBeenCalledTimes(1);
+      expect(t.getState().calendar).toEqual(info());
+      t.change(set('Done')); await settle();
+      expect(calendar).toHaveBeenCalledTimes(1);
+      t.change(plan); await settle();
+      expect(calendar).toHaveBeenCalledTimes(2);
+      expect(t.disconnect()).toBe(true);
+      expect(t.getState().calendar).toBeNull();
+      expect(localStorage.getItem('dailytracker.calendar')).toBeNull();
+    });
+
+    it('never gets in the way of the habits when it fails', async () => {
+      stored.script = 2;
+      const t = new Tracker(() => ({ ...storage, calendar: async () => { throw new Error('slow'); } }));
+      await t.connect(conn);
+      t.change(set('Done')); t.change(plan); await settle();
+      expect(t.getState()).toMatchObject({ waiting: 0, failed: '', error: '', calendar: null });
+      expect(saved.flat()).toHaveLength(2);
+    });
   });
 });

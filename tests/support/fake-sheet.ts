@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import vm from 'node:vm';
+import { FakeCalendar, at, show } from './fake-calendar';
 
 /* Runs the real apps-script/Code.gs against a small in-memory stand-in for Google Sheets. */
 type Cell = string | number | Date;
@@ -17,9 +18,10 @@ class FakeTab {
   insertRowsAfter(_: number, n: number) { this.maxRows += n; }
   insertColumnsAfter(_: number, n: number) { this.maxCols += n; }
   insertRowBefore(r: number) { this.rows.splice(r - 1, 0, []); this.maxRows++; }
+  deleteRow(r: number) { this.rows.splice(r - 1, 1); }
   getLastRow() { return this.rows.findLastIndex(r => r?.some(v => v !== '')) + 1; }
   getLastColumn() { return Math.max(0, ...this.rows.map(r => r.findLastIndex(v => v !== '') + 1)); }
-  setFrozenRows() {} setFrozenColumns() {} hideColumns() {} hideRows() {} setColumnWidth() {} setConditionalFormatRules() {}
+  setFrozenRows() {} setFrozenColumns() {} hideColumns() {} hideRows() {} setColumnWidth() {} setConditionalFormatRules() {} hideSheet() {}
 
   getProtections() { return this.protections; }
   protect() {
@@ -54,7 +56,9 @@ class FakeTab {
 
 const builder = (): unknown => new Proxy({}, { get: (_, k) => (k === 'build' ? () => ({}) : () => builder()) });
 
-export function fakeSheet() {
+/** With file, another version of the script. */
+export function fakeSheet(file = 'apps-script/Code.gs') {
+  const calendar = new FakeCalendar();
   const tabs: Record<string, FakeTab> = {};
   const book = {
     getSheetByName: (n: string) => tabs[n] ?? null,
@@ -67,19 +71,22 @@ export function fakeSheet() {
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     Utilities: {
       getUuid: randomUUID,
-      parseDate: (s: string) => new Date(`${s}T00:00:00+05:30`),
-      formatDate: (d: Date) => new Date(d.getTime() + 19_800_000).toISOString().slice(0, 10),
+      parseDate: (s: string) => at(s),
+      formatDate: (d: Date, _: string, how: string) => show(d, how),
     },
+    CalendarApp: calendar.app(),
+    Session: { getScriptTimeZone: () => 'Asia/Kolkata' },
+    console: { log() {} },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (text: string) => ({ text, setMimeType() { return this; } }) },
   });
-  vm.runInContext(readFileSync(join(process.cwd(), 'apps-script/Code.gs'), 'utf8'), context);
+  vm.runInContext(readFileSync(join(process.cwd(), file), 'utf8'), context);
   const setup = () => { vm.runInContext('setup()', context); };
   setup();
 
   const post = (contents: string): string => vm.runInContext('b => doPost({ postData: { contents: b } }).text', context)(contents);
   const key = () => String(tabs.Connect!.rows[0]![1]);
   return {
-    post, setup, key,
+    post, setup, key, calendar,
     send: (fn: string, ops?: unknown) => JSON.parse(post(JSON.stringify({ key: key(), fn, ops }))),
     protections: () => Object.fromEntries(Object.entries(tabs).map(([name, t]) => [name, t.protections.map(p => p.warningOnly)])),
     habits: () => tabs.Habits!.rows,

@@ -17,19 +17,22 @@ A daily habit tracker and journal. Mark each habit, colour your year square by s
 
 | Path | What it is |
 |---|---|
-| `src/components/` | One file per screen: Today, Habits, Garden, Month, Year, Progress, Journal, Settings |
+| `src/components/` | One file per screen: Today, Habits, Plans, Garden, Month, Year, Progress, Journal, Settings |
 | `src/lib/tracker.ts` | Keeps the screen and the saved data in step: instant changes, a waiting list, retries |
 | `src/lib/stats.ts` | Streaks, goal percentages and patterns |
 | `src/lib/palette.ts` | Gives each habit its own marker colour |
 | `src/lib/plan.ts`, `rounds.ts`, `growth.ts` | Goals: how they are saved, when they start again, and how far each has grown |
+| `src/lib/occasions.ts`, `agenda.ts` | Plans for a date, such as a trip or a birthday, and how they are sorted. The code calls them occasions, because a `Plan` was already the list of goals |
+| `src/lib/calendar.ts` | Google Calendar: the "Add" link, and putting what changed there together with the plans here |
+| `src/lib/notes.ts` | How goals and plans are kept as text in the sheet |
 | `src/lib/garden.ts`, `species.ts` | What stands in the garden, how many flowers a habit has, and how its plants grow |
 | `src/lib/layout.ts` | Where each plant stands, scattered or in rows |
 | `src/components/plants/` | The drawings: 22 plants, each drawn from a seed number and how far it has grown |
 | `src/components/garden/` | The living garden: `world.ts` draws it, `wind.ts` is the wind, `animals.ts` how animals look and `life.ts` what they do |
 | `src/lib/theme.ts` | The themes. Their colours are at the top of `src/app/globals.css` |
-| `src/lib/share.ts` | The link behind the "Use it on your phone" code, and the calendar reminder |
+| `src/lib/share.ts` | The link behind the "Use it on your phone" code, and the daily reminder |
 | `src/lib/storage/` | Where the data lives. `types.ts` is the interface and `sheet.ts` is the Google Sheets version |
-| `apps-script/Code.gs` | The script you paste into your Google Sheet |
+| `apps-script/Code.gs` | The script you paste into your Google Sheet. The site also offers it at `/code.gs`, for the copy button in Settings |
 | `tests/` | Unit tests, browser tests, and an in-memory sheet that runs the real `Code.gs` |
 | `.github/workflows/site.yml` | Checks every change, then publishes `main` |
 
@@ -47,6 +50,8 @@ Screens only use the `TrackerStorage` interface. To add another home for the dat
 - Weekly habits also have a bush, monthly ones a small tree, and goals for a year are great trees. A second and third bush or tree join after months of keeping it up.
 - The animals, the wind and the birds are different every time the garden is opened. They do not mean anything, except that every habit done today brings one more butterfly, and all of them a rainbow.
 - Each goal, monthly habit and chosen plant is saved as text in the Note of its own day before 2000-01-02 in the Log tab, so an older `Code.gs` keeps them too, and two devices do not overwrite each other's goals. Leave those rows alone.
+- A plan is a trip, a function, a birthday, a task or anything else with a date. It can have a to-do list, and it counts down to its first day. A task stays until it is done, and says how late it is. A plan never counts for streaks or goals.
+- Plans are saved the same way as goals, in rows dated 1960 to 1979.
 - Rest days never count against you.
 
 ## Connect your Google Sheet
@@ -57,14 +62,25 @@ Screens only use the `TrackerStorage` interface. To add another home for the dat
 4. Press **Deploy > New deployment**, the gear icon, then **Web app**. Set **Execute as: Me** and **Who has access: Anyone**, then press **Deploy**.
 5. Copy the link ending in `/exec`. On the website, paste that link and the key from the sheet's **Connect** tab. For your phone, open **Settings > Use it on your phone** and scan the code.
 
-To update the script later, paste the new code, then **Deploy > Manage deployments > Edit > New version > Deploy**. The link stays the same.
+To update the script later, paste the new code, run **setup** again and allow anything new it asks for, then **Deploy > Manage deployments > Edit > New version > Deploy**. The link and the key stay the same.
+
+## Google Calendar
+
+Every plan has an **Add to Google Calendar** link that works with any version of the script. With the script from this version, plans go there by themselves:
+
+- A plan becomes one event with the reminders you chose. Changing or removing the plan changes or removes the event.
+- Move or rename the event in Google Calendar and the plan here follows. If you delete the event there, the plan stays here and offers to add it again.
+- Your other events are shown next to your plans. This can be switched off in Settings.
+- The script keeps which plan belongs to which event in a hidden **Calendar** tab. If Google Calendar is not allowed or does not answer, habits and plans are still saved.
+
+If your sheet has an older script, update it as described above. **Run setup before you deploy the new version**, because that is when Google asks for permission to use the calendar.
 
 ## Privacy
 
 - The website holds no data and no key. A visitor sees only the connect screen and the demo.
 - The link and key stay in the browser where you typed them. **Never put your key in this repository.**
 - The "Use it on your phone" code contains your link and key, so treat it like a password. They sit after the `#` in the address, which browsers do not send to any server.
-- Anyone with both the link and the key can read and change your tracker. To replace the key, clear it in the Connect tab, run `setup` again, and reconnect your devices.
+- Anyone with both the link and the key can read and change your tracker. If you allowed Google Calendar, they can also see your events from the last 7 to the next 190 days. To replace the key, clear it in the Connect tab, run `setup` again, and reconnect your devices.
 
 ## Work on the code
 

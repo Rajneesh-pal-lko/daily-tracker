@@ -119,7 +119,7 @@ test('sample data: every screen works and nothing is wider than the page', async
   page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
   await page.goto('./');
   await page.getByRole('button', { name: 'Try it with sample data' }).click();
-  for (const name of ['Today', 'Habits', 'Garden', 'Month', 'Year', 'Progress', 'Journal']) {
+  for (const name of ['Today', 'Habits', 'Plans', 'Garden', 'Month', 'Year', 'Progress', 'Journal']) {
     await tab(page, name);
     await expect(page.getByRole('navigation').getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -227,6 +227,148 @@ test('a daily goal is ticked on Today, and starts again the next morning', async
   await expect(goal.getByRole('checkbox')).not.toBeChecked();
   await tab(page, 'Garden');
   await expect(page.getByRole('button', { name: /^Finish one important task: 0%, reached 1×/ })).toBeVisible();
+});
+
+/** A tracker with one habit, on 22 December 2026 at ten in the morning. */
+async function withGym(page: Page, context: BrowserContext, sheet: ReturnType<typeof fakeSheet>) {
+  const net = await open(context, sheet);
+  await page.clock.setFixedTime('2026-12-22T10:00:00');
+  await connect(page, sheet.key());
+  await page.getByRole('button', { name: 'Gym', exact: true }).click();
+  await page.getByRole('button', { name: 'Start with 1 habit' }).click();
+  await saved(page);
+  return net;
+}
+
+test('plans: a trip and a task show on their days, count down, and are kept by the first script too', async ({ page, context }) => {
+  const sheet = fakeSheet('tests/support/old/Code-1.gs');
+  await withGym(page, context, sheet);
+  await tab(page, 'Plans');
+  await page.getByRole('region', { name: 'Start with' }).getByRole('button', { name: /^Trip/ }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Save plan' }).click();
+  await expect(dialog.getByText('Give it a name.')).toBeVisible();
+  await dialog.getByLabel('What is it?').fill('Trip to Goa');
+  await dialog.getByLabel('First day').fill('2026-12-30');
+  await expect(dialog.getByLabel('Last day')).toHaveValue('2026-12-30');
+  await dialog.getByLabel('Last day').fill('2027-01-03');
+  await dialog.getByRole('button', { name: '+ Pack bags' }).click();
+  await dialog.getByRole('button', { name: 'Save plan' }).click();
+
+  const trip = page.getByRole('article', { name: 'Trip to Goa' });
+  await expect(trip).toContainText('Wed 30 December to Sun 3 January 2027');
+  await expect(trip).toContainText('in 8 days');
+  await expect(trip.getByRole('link', { name: 'Add to Google Calendar' })).toHaveAttribute('href', /dates=20261230%2F20270104/);
+  await trip.getByLabel('Pack bags').check();
+
+  await page.getByRole('button', { name: 'Next month' }).click();
+  await page.getByRole('button', { name: 'Saturday 2 January, 1 plan' }).click();
+  await expect(page.getByRole('region', { name: 'Calendar' }).getByRole('listitem')).toHaveText('Trip to Goa');
+  await page.getByRole('button', { name: 'Tuesday 5 January' }).click();
+  await page.getByRole('button', { name: 'Add a plan for this day' }).click();
+  await dialog.getByRole('button', { name: 'Task' }).click();
+  await dialog.getByLabel('What do you have to do?').fill('Pay the fee');
+  await expect(dialog.getByLabel('Date')).toHaveValue('2027-01-05');
+  await dialog.getByRole('button', { name: 'Save plan' }).click();
+  await saved(page);
+
+  await page.clock.setFixedTime('2027-01-02T09:00:00');
+  await page.evaluate(() => localStorage.removeItem('dailytracker.data'));
+  await page.reload();
+  await tab(page, 'Today');
+  await expect(page.getByRole('region', { name: 'Plans for this day' }).getByRole('article')).toContainText('Day 4 of 5');
+  await expect(page.getByRole('region', { name: 'Coming up' }).getByRole('article')).toContainText('Pay the fee');
+  await tab(page, 'Month');
+  await expect(page.getByRole('button', { name: '2 January, nothing marked, Trip to Goa' })).toBeVisible();
+
+  await page.clock.setFixedTime('2027-01-07T09:00:00');
+  await page.reload();
+  await tab(page, 'Today');
+  const fee = page.getByRole('article', { name: 'Pay the fee' });
+  await expect(fee).toContainText('2 days late');
+  await fee.getByRole('checkbox', { name: 'Pay the fee is done' }).check();
+  await expect(fee).toContainText('Done');
+  await tab(page, 'Plans');
+  await page.getByText('Earlier (1)').click();
+  await expect(trip.getByLabel('Pack bags')).toBeChecked();
+  await trip.getByRole('button', { name: 'Edit Trip to Goa' }).click();
+  await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(trip).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await saved(page);
+  await expect(page.getByText('Earlier (1)')).toBeVisible();
+  expect(sheet.calendar.events).toEqual([]);
+});
+
+test('Google Calendar: plans go there with reminders, and changes and events come back', async ({ page, context }) => {
+  const sheet = fakeSheet(), day = (n: number) => new Date(Date.now() + 19_800_000 + n * 864e5).toISOString().slice(0, 10);
+  const at = (d: string, time = '00:00') => new Date(`${d}T${time}:00+05:30`);
+  sheet.calendar.createEvent('Dentist', at(day(2), '10:00'), at(day(2), '11:00'));
+  await open(context, sheet);
+  await connect(page, sheet.key());
+  await page.getByRole('button', { name: 'Gym', exact: true }).click();
+  await page.getByRole('button', { name: 'Start with 1 habit' }).click();
+  await tab(page, 'Plans');
+  await expect(page.getByRole('article', { name: 'Dentist' })).toContainText('From Google Calendar');
+  await page.getByRole('button', { name: 'Add a plan', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Function' }).click();
+  await dialog.getByLabel('What is it?').fill('Wedding');
+  await dialog.getByLabel('First day').fill(day(5));
+  await dialog.getByLabel('Time').fill('18:30');
+  await dialog.getByRole('group', { name: 'Remind me' }).getByRole('button', { name: 'The evening before' }).click();
+  await dialog.getByRole('button', { name: 'Save plan' }).click();
+  const wedding = page.getByRole('article', { name: /^Wedding/ });
+  await expect(wedding).toContainText('In Google Calendar');
+  const event = sheet.calendar.events[1]!;
+  expect(event).toMatchObject({ title: 'Wedding', start: at(day(5), '18:30'), reminders: [60] });
+
+  event.setTime(at(day(6), '20:00'), at(day(6), '21:00'));
+  await settings(page);
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await tab(page, 'Plans');
+  await expect(wedding).toContainText('8 pm');
+  await expect(wedding).toContainText('in 6 days');
+
+  event.deleteEvent();
+  await settings(page);
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await tab(page, 'Plans');
+  await wedding.getByRole('button', { name: 'Add it now' }).click();
+  await expect(wedding).toContainText('In Google Calendar', { timeout: 10_000 });
+  await expect(wedding.getByRole('button', { name: 'Add it now' })).toHaveCount(0);
+  expect(sheet.calendar.events).toHaveLength(2);
+
+  await settings(page);
+  await page.getByLabel('Show my other Google events here').uncheck();
+  await tab(page, 'Plans');
+  await expect(page.getByRole('article', { name: 'Dentist' })).toHaveCount(0);
+  await wedding.getByRole('button', { name: 'Edit Wedding' }).click();
+  await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+  await saved(page);
+  await expect.poll(() => sheet.calendar.events.map(e => e.title)).toEqual(['Dentist']);
+});
+
+test('Google Calendar: the steps for a sheet with the first script, and what to do when it is not allowed', async ({ page, context, browserName }) => {
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const old = fakeSheet('tests/support/old/Code-1.gs');
+  await withGym(page, context, old);
+  await settings(page);
+  await page.getByText('Show me how').click();
+  await page.getByRole('button', { name: 'Copy the new script' }).click();
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('function calendar_()');
+
+  /* The same sheet, now with the new script, but without permission for the calendar. */
+  const next = fakeSheet();
+  next.calendar.allowed = false;
+  await open(context, next);
+  await page.evaluate(k => localStorage.setItem('dailytracker.connect', JSON.stringify({ url: 'https://script.google.com/macros/s/AB_c-1/exec', key: k })), next.key());
+  await page.reload();
+  await expect(page.getByText('Google Calendar is not allowed yet')).toBeVisible();
+  next.calendar.allowed = true;
+  await page.getByRole('button', { name: 'Check again' }).click();
+  await expect(page.getByText('Connected. Every plan goes to your Google Calendar')).toBeVisible();
 });
 
 test('garden: habits and goals grow in one place, can be watered there, and go back in time', async ({ page }) => {

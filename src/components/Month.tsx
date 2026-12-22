@@ -1,18 +1,22 @@
 import { Fragment, useState, type CSSProperties } from 'react';
 import { MOODS, percent, plural } from '@/lib/constants';
 import { addMonths, format, monthDays, parse } from '@/lib/dates';
+import { between } from '@/lib/agenda';
+import type { Combined } from '@/lib/calendar';
 import { averageRate, countsAsDone, dayShare, mark, rate } from '@/lib/stats';
+import { dates } from '@/lib/occasions';
 import type { Habit, TrackerData } from '@/lib/types';
 import { tracker } from '@/lib/use-tracker';
 import type { Notify } from './App';
+import { KindSign, lookOf } from './PlanCard';
 import { Arrows, Face, Mark, Screen, markClass, paint } from './ui';
 import { shade } from './Year';
 
 /* Four clear steps, so the day number is easy to read on each. */
 const step4 = (s: number | null) => (s === null ? null : s < 0.3 ? 0 : s < 0.6 ? 0.15 : s < 0.85 ? 0.88 : 1);
 
-export function Month({ data, now, onOpenDay, onAdd, notify }: {
-  data: TrackerData; now: string; onOpenDay: (d: string) => void; onAdd: () => void; notify: Notify;
+export function Month({ data, now, google, onPlans, onOpenDay, onAdd, notify }: {
+  data: TrackerData; now: string; google: Combined; onPlans: () => void; onOpenDay: (d: string) => void; onAdd: () => void; notify: Notify;
 }) {
   const [month, setMonth] = useState(now.slice(0, 7));
   const days = monthDays(month), first = days[0]!, last = days[days.length - 1]!;
@@ -23,6 +27,7 @@ export function Month({ data, now, onOpenDay, onAdd, notify }: {
   const change = average !== null && before !== null ? Math.round((average - before) * 100) : null;
   const moods = MOODS.map(m => ({ ...m, n: days.filter(d => data.log[d]?.mood === m.label).length }));
   const perfect = days.filter(d => dayShare(habits, data.log, d) === 1).length;
+  const plans = between(google.occasions, [], first, last), onDay = (d: string) => plans.filter(p => p.start <= d && p.end >= d);
   const notes = days.filter(d => data.log[d]?.note).length;
 
   /** Each tap moves a square on: blank, then every colour of the key in turn, then blank again. */
@@ -66,12 +71,13 @@ export function Month({ data, now, onOpenDay, onAdd, notify }: {
             <div className="calendar">
               {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <span key={d}>{d}</span>)}
               {days.map((d, i) => {
-                const s = dayShare(habits, data.log, d), note = data.log[d]?.note;
+                const s = dayShare(habits, data.log, d), note = data.log[d]?.note, planned = onDay(d);
                 return <button type="button" key={d} style={{ ...shade(step4(s)), gridColumnStart: i ? undefined : ((parse(first).getDay() + 6) % 7) + 1 }} className={`${s === null ? '' : 'shade'}${s !== null && s >= 0.6 ? ' deep' : ''}${d === now ? ' now' : ''}`} disabled={d > now} onClick={() => onOpenDay(d)}
-                  aria-label={`${format(d, { day: 'numeric', month: 'long' })}, ${s === null ? 'nothing marked' : `${percent(s)} done`}${note ? ', has a note' : ''}`}>{i + 1}{note && <i />}</button>;
+                  aria-label={`${format(d, { day: 'numeric', month: 'long' })}, ${s === null ? 'nothing marked' : `${percent(s)} done`}${note ? ', has a note' : ''}${planned.length ? `, ${planned.map(p => p.title).join(', ')}` : ''}`}>{i + 1}{note && <i />}{planned.length > 0 && <span className="planned" style={paint(lookOf(planned[0]!).color)} />}</button>;
               })}
             </div>
-            <p className="soft">Deeper means more done. A dot means you wrote a note. Tap a day to open it.</p></div>
+            <p className="soft">Deeper means more done. A dot means you wrote a note{plans.length > 0 && ', and a line on top that you had a plan'}. Tap a day to open it.</p></div>
+            {plans.length > 0 && <div><div className="head"><h2>Plans this month</h2><button type="button" className="link" onClick={onPlans}>See all plans</button></div><ul className="month-plans">{plans.map(p => <li key={p.key}><KindSign look={lookOf(p)} size={14} /><b>{p.title}</b><span className="soft">{dates(p, now, p.time)}</span></li>)}</ul></div>}
             <div><h2>Moods</h2><div className="mood-counts">{moods.map(m => <div key={m.label}><Face mood={m.label} size={34} /><b>{m.n}</b><span>{m.label}</span></div>)}</div></div>
           </section>
           <section className="card stack">

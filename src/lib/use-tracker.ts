@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { today } from './dates';
+import { occasionOp, removeOccasionOp, type Occasion } from './occasions';
 import { extrasOp, goalOp, readPlan, removeGoalOp, type Goal } from './plan';
 import { Tracker } from './tracker';
 import type { Habit } from './types';
@@ -8,6 +9,10 @@ import type { Habit } from './types';
 export const tracker = new Tracker();
 
 /* Each of these starts from the newest copy of what it changes. */
+export const saveOccasion = (o: Occasion) => tracker.change(occasionOp(tracker.getState().data, o), 50);
+/** Puts it in Google Calendar once more, for when it was deleted there. */
+export const sendAgain = (o: Occasion) => tracker.change(occasionOp(tracker.getState().data, o, Date.now()), 50);
+export const removeOccasion = (id: string) => tracker.change(removeOccasionOp(tracker.getState().data, id), 50);
 export const saveGoal = (goal: Goal) => tracker.change(goalOp(tracker.getState().data, goal), 50);
 export const removeGoal = (id: string) => tracker.change(removeGoalOp(tracker.getState().data, id), 50);
 export const saveExtras = (habit: string, extras: Pick<Habit, 'monthly' | 'plant'>) => tracker.change(extrasOp(tracker.getState().data, habit, extras), 50);
