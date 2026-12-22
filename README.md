@@ -31,7 +31,7 @@ Screens only use the `TrackerStorage` interface. To add another home for the dat
 
 1. Open <https://sheets.new> and name the sheet.
 2. Go to **Extensions > Apps Script**, delete the code there, paste in [`apps-script/Code.gs`](apps-script/Code.gs) and save.
-3. Choose **setup** in the toolbar, press **Run**, and allow access. This adds the Habits, Log and Connect tabs.
+3. Choose **setup** in the toolbar, press **Run**, and allow access. This adds the Habits, Log and Connect tabs, and a warning before anyone edits them by hand.
 4. Press **Deploy > New deployment**, the gear icon, then **Web app**. Set **Execute as: Me** and **Who has access: Anyone**, then press **Deploy**.
 5. Copy the link ending in `/exec`. On the website, paste that link and the key from the sheet's **Connect** tab. Do this once on each device.
 

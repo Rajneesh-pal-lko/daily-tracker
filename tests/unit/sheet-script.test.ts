@@ -19,6 +19,12 @@ describe('Code.gs', () => {
     expect(s.key()).toBe(key);
   });
 
+  it('puts one edit warning on every tab, however often setup runs', () => {
+    const s = fakeSheet();
+    s.setup();
+    expect(s.protections()).toEqual({ Habits: [true], Log: [true], Connect: [true] });
+  });
+
   it('writes days in date order and reads everything back', () => {
     const s = fakeSheet();
     s.send('applyOps', [

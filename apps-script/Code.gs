@@ -10,7 +10,7 @@
  * so keep the key private. To change it, clear the key in the Connect tab and run setup again.
  *
  * Habits tab: one row per habit. Log tab: one row per day, one column per habit.
- * Both can be edited by hand.
+ * Make changes on the website. Editing a tab by hand shows a warning first.
  */
 
 var HABIT_HEAD = ['ID', 'Habit', 'Goal days/week', 'Colour key', 'Why', 'Reward', 'Start date', 'Status'];
@@ -31,6 +31,7 @@ function setup() {
       ]);
       sh.setColumnWidth(1, 140); sh.setColumnWidth(2, 540);
     }
+    guard_(ss);
   });
 }
 
@@ -109,6 +110,19 @@ function book_() {
     l.setColumnWidth(1, 100); l.setColumnWidth(2, 80); l.setColumnWidth(3, 260);
   }
   return ss;
+}
+
+/**
+ * Asks "are you sure?" before a hand edit in any tracker tab. Google never lets a sheet
+ * lock out its own owner, so a warning is the strongest guard there is. The website is not affected.
+ */
+function guard_(ss) {
+  ['Habits', 'Log', 'Connect'].forEach(function (name) {
+    var sh = ss.getSheetByName(name);
+    if (sh && !sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).length) {
+      sh.protect().setDescription('Change this on the tracker website').setWarningOnly(true);
+    }
+  });
 }
 
 function head_(range) {

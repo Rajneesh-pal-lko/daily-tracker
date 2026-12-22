@@ -8,6 +8,7 @@ type Cell = string | number | Date;
 
 class FakeTab {
   rows: Cell[][] = [];
+  protections: { warningOnly: boolean }[] = [];
   private maxRows = 1000;
   private maxCols = 26;
 
@@ -19,6 +20,13 @@ class FakeTab {
   getLastRow() { return this.rows.findLastIndex(r => r?.some(v => v !== '')) + 1; }
   getLastColumn() { return Math.max(0, ...this.rows.map(r => r.findLastIndex(v => v !== '') + 1)); }
   setFrozenRows() {} setFrozenColumns() {} hideColumns() {} hideRows() {} setColumnWidth() {} setConditionalFormatRules() {}
+
+  getProtections() { return this.protections; }
+  protect() {
+    const p = { warningOnly: false, setDescription: () => p, setWarningOnly: (on: boolean) => { p.warningOnly = on; return p; } };
+    this.protections.push(p);
+    return p;
+  }
 
   getRange(r: number, c: number, h = 1, w = 1) {
     if (r < 1 || c < 1 || h < 1 || w < 1 || r + h - 1 > this.maxRows || c + w - 1 > this.maxCols) throw new Error(`Range out of bounds: ${[r, c, h, w]}`);
@@ -55,7 +63,7 @@ export function fakeSheet() {
     getUrl: () => 'https://docs.google.com/spreadsheets/d/test',
   };
   const context = vm.createContext({
-    SpreadsheetApp: { getActiveSpreadsheet: () => book, flush() {}, newDataValidation: builder, newConditionalFormatRule: builder },
+    SpreadsheetApp: { ProtectionType: { SHEET: 'sheet' }, getActiveSpreadsheet: () => book, flush() {}, newDataValidation: builder, newConditionalFormatRule: builder },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     Utilities: {
       getUuid: randomUUID,
@@ -73,6 +81,7 @@ export function fakeSheet() {
   return {
     post, setup, key,
     send: (fn: string, ops?: unknown) => JSON.parse(post(JSON.stringify({ key: key(), fn, ops }))),
+    protections: () => Object.fromEntries(Object.entries(tabs).map(([name, t]) => [name, t.protections.map(p => p.warningOnly)])),
     habits: () => tabs.Habits!.rows,
     /** Log rows without the header and the hidden ID row. */
     log: () => tabs.Log!.rows.slice(2),
