@@ -115,7 +115,7 @@ const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 /** Fewer days or a smaller gap than this is a coincidence, not a pattern. */
 const ENOUGH = 5, GAP = 0.05;
 
-/** Patterns over the last days: the strongest and weakest weekday, and good moods against bad ones. */
+/** Patterns over the last days: how each weekday goes, and good moods against bad ones. */
 export function patterns(habits: Habit[], log: Log, now: string, days = 90) {
   const byWeekday: number[][] = Array.from({ length: 7 }, () => []);
   const goodMood: number[] = [], badMood: number[] = [];
@@ -127,13 +127,12 @@ export function patterns(habits: Habit[], log: Log, now: string, days = 90) {
     if (mood === 'Great' || mood === 'Good') goodMood.push(share);
     if (mood === 'Low' || mood === 'Rough') badMood.push(share);
   }
-  const ranked = byWeekday.map((xs, day) => ({ day, xs })).filter(x => x.xs.length >= ENOUGH)
-    .map(x => ({ day: x.day, share: mean(x.xs) })).sort((a, b) => b.share - a.share);
-  const best = ranked[0], worst = ranked[ranked.length - 1];
+  const weekdays = byWeekday.map((xs, day) => ({ day, share: xs.length ? mean(xs) : 0 }));
   const enoughMoods = goodMood.length >= ENOUGH && badMood.length >= ENOUGH;
   const good = enoughMoods ? mean(goodMood) : 0, bad = enoughMoods ? mean(badMood) : 0;
   return {
-    weekdays: ranked.length === 7 && best && worst && best.share - worst.share >= GAP ? { best, worst } : null,
+    /* Sunday first, like getDay(). */
+    weekdays: byWeekday.every(xs => xs.length >= ENOUGH) ? weekdays : null,
     mood: Math.abs(good - bad) >= GAP ? { good, bad } : null,
   };
 }

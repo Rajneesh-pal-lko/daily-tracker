@@ -118,7 +118,7 @@ test('sample data: every screen works and nothing is wider than the page', async
   page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
   await page.goto('./');
   await page.getByRole('button', { name: 'Try it with sample data' }).click();
-  for (const name of ['Today', 'Year', 'Progress', 'Journal']) {
+  for (const name of ['Today', 'Month', 'Year', 'Progress', 'Journal']) {
     await tab(page, name);
     await expect(page.getByRole('navigation').getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -135,6 +135,25 @@ test('sample data: every screen works and nothing is wider than the page', async
   await page.getByLabel('Search your notes').fill('squats');
   await expect(page.locator('.entry').first()).toContainText('squats');
   expect(problems).toEqual([]);
+});
+
+test('month: each tap on a square moves to the next colour, and undo takes it back', async ({ page, context }) => {
+  const sheet = fakeSheet();
+  await open(context, sheet);
+  await connect(page, sheet.key());
+  await page.getByRole('button', { name: 'Gym', exact: true }).click();
+  await page.getByRole('button', { name: 'Start with 1 habit' }).click();
+  await tab(page, 'Month');
+  const square = page.getByRole('button', { name: /^Gym, 1 / });
+  for (const label of ['Done', 'Partly', 'Not done', 'blank', 'Done']) {
+    await square.click();
+    await expect(square).toHaveAccessibleName(new RegExp(`: ${label}$`));
+  }
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(square).toHaveAccessibleName(/: blank$/);
+  await square.click();
+  await saved(page);
+  expect(sheet.log()[0]![3]).toBe('Done');
 });
 
 test('a second device connects from the code of the first, and the key leaves the address', async ({ page, context }) => {

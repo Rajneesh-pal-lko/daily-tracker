@@ -1,58 +1,40 @@
-import { useState } from 'react';
-import { GREY, MOODS, percent, plural } from '@/lib/constants';
-import { MONTHS, addMonths, daysInMonth, format, parse } from '@/lib/dates';
-import { averageRate, mark, patterns, rate } from '@/lib/stats';
+import { percent, plural } from '@/lib/constants';
+import { MONTHS, addMonths, format, monthDays } from '@/lib/dates';
+import { averageRate, patterns, rate, streak } from '@/lib/stats';
 import type { TrackerData } from '@/lib/types';
-import { Arrows, Screen, paint } from './ui';
+import { Screen, paint } from './ui';
 
 const WEEKDAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
-const range = (month: string) => { const d = parse(`${month}-01`), n = daysInMonth(d.getFullYear(), d.getMonth()); return { first: `${month}-01`, last: `${month}-${n}`, n }; };
 
-export function Progress({ data, now, onOpenDay }: { data: TrackerData; now: string; onOpenDay: (d: string) => void }) {
-  const [month, setMonth] = useState(now.slice(0, 7));
-  const { first, last, n } = range(month);
-  const days = Array.from({ length: n }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
+export function Progress({ data, now }: { data: TrackerData; now: string }) {
   const habits = data.habits.filter(h => !h.archived);
-  const results = habits.flatMap(habit => { const r = rate(habit, data.log, first, last, now); return r === null ? [] : [{ habit, r }]; }).sort((a, b) => b.r - a.r);
-  const months = Array.from({ length: 6 }, (_, i) => addMonths(month, i - 5)).map(m => ({ m, r: averageRate(habits, data.log, range(m).first, range(m).last, now) }));
-  const current = months[5]!.r, before = months[4]!.r;
-  const found = patterns(habits, data.log, now);
-  const change = current !== null && before !== null ? Math.round((current - before) * 100) : null;
-
-  const cell = (name: string, d: string, label?: string, color?: string) => {
-    const text = `${name}, ${format(d, { day: 'numeric', month: 'short' })}: ${label || 'blank'}`;
-    return <td key={d}><button type="button" className={color ? 'on' : undefined} style={paint(color)} title={text} aria-label={text} disabled={d > now} onClick={() => onOpenDay(d)} /></td>;
-  };
+  const months = Array.from({ length: 12 }, (_, i) => addMonths(now.slice(0, 7), i - 11)).map(m => { const d = monthDays(m); return { m, r: averageRate(habits, data.log, d[0]!, d[d.length - 1]!, now) }; });
+  const marked = months.filter(x => x.r !== null), best = marked.reduce((a, b) => (b.r! > a.r! ? b : a), marked[0] ?? months[11]!);
+  const { weekdays, mood } = patterns(habits, data.log, now);
+  const ranked = weekdays && [...weekdays].sort((a, b) => b.share - a.share);
+  const from = `${addMonths(now.slice(0, 7), -11)}-01`;
 
   return (
-    <Screen title={current === null ? 'Nothing to count yet' : `${percent(current)} of your goals`}
-      text={`${format(first, { month: 'long', year: 'numeric' })}${change === null ? '' : change > 0 ? `, up ${plural(change, 'point')} on the month before` : change < 0 ? `, ${plural(-change, 'point')} below the month before` : ', level with the month before'}.`}
-      controls={<Arrows what="month" onPrev={() => setMonth(m => addMonths(m, -1))} onNext={() => setMonth(m => addMonths(m, 1))} atEnd={month >= now.slice(0, 7)} />}>
+    <Screen title={best.r === null ? 'Nothing to count yet' : marked.length > 1 ? `${format(`${best.m}-01`, { month: 'long' })} was your best month` : 'Your first month is under way'}
+      text={best.r === null ? 'Mark a few days and your progress shows here.' : `You reached ${percent(best.r)} of your goals${marked.length > 1 ? ' then' : ' so far'}.`}>
       <div className="stack">
+        <section className="card"><h2>Goals reached, month by month</h2>
+          <div className="bars">{months.map(({ m, r }) => <div key={m} className={m === best.m && r !== null ? 'top' : undefined}><b>{r === null ? '' : percent(r)}</b><i style={{ height: `${(r ?? 0) * 180}px` }} /><span>{MONTHS[Number(m.slice(5)) - 1]}</span></div>)}</div>
+        </section>
         <div className="cols even">
-          <section className="card"><h2>Each goal this month</h2>
-            {results.map(({ habit, r }) => <div className="goal" key={habit.id}><span>{habit.name}</span><b>{percent(r)}</b><div><i style={{ width: `${r * 100}%` }} /></div></div>)}
-            {!results.length && <p className="soft">Mark some days first.</p>}
+          <section className="card"><h2>{ranked ? `${WEEKDAYS[ranked[0]!.day]} go best, ${WEEKDAYS[ranked[6]!.day]} are hardest` : 'Your week'}</h2>
+            {weekdays ? <div className="days">{[1, 2, 3, 4, 5, 6, 0].map(i => weekdays[i]!).map(w => <div className="goal" key={w.day}><span>{WEEKDAYS[w.day]}</span><b>{percent(w.share)}</b><div><i style={{ width: `${w.share * 100}%` }} /></div></div>)}</div>
+              : <p className="soft">After five weeks of marking days, you see here which weekdays go well.</p>}
+            {mood && <p className="note">On good days you did {percent(mood.good)} of your habits. On low days, {percent(mood.bad)}.</p>}
+            {weekdays && <p className="soft">From the last 90 days.</p>}
           </section>
-          <section className="card stack"><h2>Month by month</h2>
-            <div className="months">{months.map(({ m, r }) => <button type="button" key={m} aria-pressed={m === month} onClick={() => setMonth(m)} aria-label={`${format(`${m}-01`, { month: 'long', year: 'numeric' })}: ${percent(r)}`}><b>{r === null ? '' : percent(r)}</b><i style={{ height: `${(r ?? 0) * 100}px` }} /><span>{MONTHS[Number(m.slice(5)) - 1]}</span></button>)}</div>
-            <div><h3>What we noticed</h3>
-              {found.weekdays && <p>You do best on {WEEKDAYS[found.weekdays.best.day]} ({percent(found.weekdays.best.share)}). {WEEKDAYS[found.weekdays.worst.day]} are hardest ({percent(found.weekdays.worst.share)}).</p>}
-              {found.mood && <p>On good days you did {percent(found.mood.good)} of your habits. On low days, {percent(found.mood.bad)}.</p>}
-              {!found.weekdays && !found.mood && <p className="soft">After a few weeks of marking days, your best weekdays and the link with your mood show here.</p>}
-              {(found.weekdays || found.mood) && <p className="soft">From the last 90 days.</p>}
-            </div>
+          <section className="card"><h2>Habit by habit</h2>
+            {habits.map(h => { const s = streak(h, data.log, now); return (
+              <div className="line" key={h.id}><div className="named" style={paint(h.key[0]?.color)}><h3>{h.name}</h3><span className="soft">{plural(s.run, s.unit)} in a row, best {s.best}</span></div><b className="big">{percent(rate(h, data.log, from, now, now))}</b></div>
+            ); })}
+            <p className="soft">Share of your goal over the last 12 months.</p>
           </section>
         </div>
-        <section className="card"><h2>Every habit, every day</h2>
-          <div className="scroll"><table>
-            <thead><tr><th>Habit</th>{days.map((d, i) => <th key={d}>{i + 1}</th>)}</tr></thead>
-            <tbody>
-              {habits.map(h => <tr key={h.id}><th>{h.name}</th>{days.map(d => { const k = mark(h, data.log, d); return cell(h.name, d, k?.label, k?.color); })}</tr>)}
-              <tr><th>Mood</th>{days.map(d => { const m = data.log[d]?.mood; return cell('Mood', d, m, m ? MOODS.find(x => x.label === m)?.color ?? GREY : undefined); })}</tr>
-            </tbody>
-          </table></div>
-        </section>
       </div>
     </Screen>
   );

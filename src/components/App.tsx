@@ -1,24 +1,32 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { newHabit } from '@/lib/constants';
-import type { Habit } from '@/lib/types';
+import { withMarkers } from '@/lib/palette';
+import type { Habit, KeyColor } from '@/lib/types';
 import { tracker, useHash, useToday, useTracker } from '@/lib/use-tracker';
 import { Connect } from './Connect';
 import { HabitDialog } from './HabitDialog';
 import { Journal } from './Journal';
+import { Month } from './Month';
 import { Progress } from './Progress';
 import { Settings } from './Settings';
 import { SyncStatus } from './SyncStatus';
 import { Today } from './Today';
-import { Icon, Screen } from './ui';
+import { Icon, Mark, Screen } from './ui';
 import { Year } from './Year';
 
 const TABS = [
   { id: 'today', name: 'Today', icon: 'M5 5h14v14H5zM8.5 12l2.5 2.5 4.5-5' },
+  { id: 'month', name: 'Month', icon: 'M4 6h16v14H4zM4 11h16M8 3v4M16 3v4' },
   { id: 'year', name: 'Year', icon: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z' },
   { id: 'progress', name: 'Progress', icon: 'M5 20v-6M12 20V9M19 20V4' },
   { id: 'journal', name: 'Journal', icon: 'M6 4h12v16H6zM9.5 9h5M9.5 13h5' },
 ] as const;
+/* The four marks a square can have are also the logo. */
+const LOGO = [
+  { label: '', color: '#FF7A59', kind: 'done' }, { label: '', color: '#4DB2FF', kind: 'partly' },
+  { label: '', color: '#A78BFA', kind: 'rest' }, { label: '', color: '#3CCB7F', kind: 'done' },
+] satisfies KeyColor[];
 type Tab = (typeof TABS)[number]['id'] | 'settings';
 export type Notify = (text: string, undo?: () => void) => void;
 
@@ -45,7 +53,8 @@ export function App() {
   }, []);
 
   /* A connect link holds the private key, so it leaves the address bar as soon as it has been read. */
-  const { mode, data, loaded } = state;
+  const { mode, loaded } = state;
+  const data = useMemo(() => ({ ...state.data, habits: withMarkers(state.data.habits) }), [state.data]);
   useEffect(() => {
     if (mode !== 'boot' && location.hash.startsWith('#connect=')) history.replaceState(null, '', location.pathname);
   }, [mode]);
@@ -53,7 +62,7 @@ export function App() {
   const go = (t: Tab) => { location.hash = t; scrollTo(0, 0); };
   const pickDay = (d: string) => setPicked(d === now ? null : d);
   const openDay = (d: string) => { pickDay(d); go('today'); };
-  const add = () => setEditing({ habit: newHabit(), isNew: true });
+  const add = () => { const h = newHabit(); setEditing({ habit: withMarkers([...data.habits, h]).at(-1)!, isNew: true }); };
   const edit = (habit: Habit) => setEditing({ habit, isNew: false });
   const leave = () => { if (tracker.disconnect()) go('today'); else notify('Some changes are not in your sheet yet. Wait until they are saved.'); };
 
@@ -69,20 +78,21 @@ export function App() {
     </Screen>
   );
   else if (tab === 'today') screen = <Today {...props} date={picked ?? now} onDate={pickDay} onAdd={add} onManage={() => go('settings')} />;
+  else if (tab === 'month') screen = <Month {...props} onOpenDay={openDay} onAdd={add} notify={notify} />;
   else if (tab === 'year') screen = <Year {...props} onAdd={add} onEdit={edit} onOpenDay={openDay} notify={notify} />;
-  else if (tab === 'progress') screen = <Progress {...props} onOpenDay={openDay} />;
+  else if (tab === 'progress') screen = <Progress {...props} />;
   else if (tab === 'journal') screen = <Journal data={data} onOpenDay={openDay} />;
   else screen = <Settings {...props} live={mode === 'live'} onAdd={add} onEdit={edit} onLeave={leave} />;
 
   return (
     <>
-      <header className="bar"><div className="wrap">
-        <div className="brand">My daily tracker</div>
+      <header className={ready ? 'side' : 'side bare'}>
+        <div className="brand"><span aria-hidden="true">{LOGO.map(k => <Mark key={k.color} mark={k} />)}</span>Daily tracker</div>
         {ready && <nav aria-label="Sections">{TABS.map(t => <button type="button" key={t.id} aria-current={t.id === tab ? 'page' : undefined} onClick={() => go(t.id)}><Icon d={t.icon} size={22} />{t.name}</button>)}</nav>}
         <SyncStatus state={state} onLeave={leave} />
-        {ready && <button type="button" className="gear" aria-label="Settings" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><Icon d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5" size={22} /></button>}
-      </div></header>
-      {screen}
+        {ready && <button type="button" className="gear" aria-label="Settings" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><Icon d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5" size={22} /><span>Settings</span></button>}
+      </header>
+      <div className="page">{screen}</div>
       {editing && <HabitDialog key={editing.habit.id} {...editing} onClose={() => setEditing(null)} notify={notify} />}
       {toast && <div id="toast" role="status"><span>{toast.text}</span>{toast.undo && <button type="button" onClick={() => { toast.undo?.(); setToast(null); }}>Undo</button>}</div>}
     </>

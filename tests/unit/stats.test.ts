@@ -86,7 +86,7 @@ describe('all habits together', () => {
       data[d] = { v: { w: sunday ? 'Not done' : 'Done' }, mood: sunday ? 'Low' : 'Good' };
     }
     const found = patterns([water], data, NOW);
-    expect(found.weekdays?.worst).toEqual({ day: 0, share: 0 });
+    expect(found.weekdays?.map(w => w.share)).toEqual([0, 1, 1, 1, 1, 1, 1]);
     expect(found.mood).toEqual({ good: 1, bad: 0 });
     expect(patterns([water], log('DDDDD'), NOW)).toEqual({ weekdays: null, mood: null });
   });

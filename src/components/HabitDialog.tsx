@@ -46,7 +46,7 @@ export function HabitDialog({ habit, isNew, onClose, notify }: { habit: Habit; i
         <div><label htmlFor="goal">Goal</label><select id="goal" value={draft.goal} onChange={e => field({ goal: Number(e.target.value) })}>{[7, 6, 5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n === 7 ? 'Every day' : `${plural(n, 'day')} a week`}</option>)}</select></div>
         <div>
           <h3>Colour key</h3>
-          <p className="soft">One tap on Today uses the first colour.</p>
+          <p className="soft">One tap on Today uses the first colour. Done fills the square, half fills half of it.</p>
           {colors.map((c, i) => (
             <div className="k" key={c.row}>
               <input type="color" aria-label={`Colour ${i + 1}`} value={c.color.toLowerCase()} onChange={e => color(c.row, { color: e.target.value })} />

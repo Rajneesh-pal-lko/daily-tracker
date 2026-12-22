@@ -7,7 +7,7 @@ const GYM: KeyColor[] = [
   { label: 'Full workout', color: '#6FAF8B', kind: 'done' },
   { label: 'Short', color: '#F2C14E', kind: 'partly' },
   { label: 'Skipped', color: '#E07A5F', kind: 'missed' },
-  { label: 'Rest', color: '#7FB4C9', kind: 'rest' },
+  { label: 'Rest', color: '#4DB2FF', kind: 'rest' },
 ];
 const NOTES = [
   'Good session at the gym, felt strong on squats.',

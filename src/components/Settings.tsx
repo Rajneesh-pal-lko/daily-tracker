@@ -4,7 +4,7 @@ import { plural } from '@/lib/constants';
 import { connectLink, reminderLink } from '@/lib/share';
 import type { Habit, TrackerData } from '@/lib/types';
 import { tracker } from '@/lib/use-tracker';
-import { Screen } from './ui';
+import { Screen, paint } from './ui';
 
 export function Settings({ data, now, live, onAdd, onEdit, onLeave }: {
   data: TrackerData; now: string; live: boolean; onAdd: () => void; onEdit: (h: Habit) => void; onLeave: () => void;
@@ -26,7 +26,7 @@ export function Settings({ data, now, live, onAdd, onEdit, onLeave }: {
           <div className="head"><h2>Habits</h2><button type="button" className="btn" onClick={onAdd}>Add a habit</button></div>
           {active.map((h, i) => (
             <div className="line" key={h.id}>
-              <div><h3>{h.name}</h3><span className="soft">{h.goal === 7 ? 'Every day' : `${plural(h.goal, 'day')} a week`}</span></div>
+              <div className="named" style={paint(h.key[0]?.color)}><h3>{h.name}</h3><span className="soft">{h.goal === 7 ? 'Every day' : `${plural(h.goal, 'day')} a week`}</span></div>
               <div className="chips nowrap">
                 <button type="button" className="btn alt" aria-label={`Move ${h.name} up`} disabled={!i} onClick={() => move(i, -1)}>↑</button>
                 <button type="button" className="btn alt" aria-label={`Move ${h.name} down`} disabled={i === active.length - 1} onClick={() => move(i, 1)}>↓</button>

@@ -17,9 +17,10 @@ A daily habit tracker and journal. Mark each habit, colour your year square by s
 
 | Path | What it is |
 |---|---|
-| `src/components/` | One file per screen: Today, Year, Progress, Journal, Settings |
+| `src/components/` | One file per screen: Today, Month, Year, Progress, Journal, Settings |
 | `src/lib/tracker.ts` | Keeps the screen and the saved data in step: instant changes, a waiting list, retries |
 | `src/lib/stats.ts` | Streaks, goal percentages and patterns |
+| `src/lib/palette.ts` | Gives each habit its own marker colour |
 | `src/lib/share.ts` | The link behind the "Use it on your phone" code, and the calendar reminder |
 | `src/lib/storage/` | Where the data lives. `types.ts` is the interface and `sheet.ts` is the Google Sheets version |
 | `apps-script/Code.gs` | The script you paste into your Google Sheet |
@@ -30,6 +31,7 @@ Screens only use the `TrackerStorage` interface. To add another home for the dat
 
 ## How it counts
 
+- The shape of a square says how it counts: full is done, half is partly, a dot is missed, a ring is a rest day.
 - One tap on Today marks a habit with the first colour of its key. The other colours are behind the three dots.
 - A daily streak forgives one missed day a week. The missed day is not counted, and a second miss within the week starts the streak again.
 - A habit with a smaller goal, such as 3 days a week, has a streak in weeks that reached the goal.

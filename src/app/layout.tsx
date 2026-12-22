@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from 'next';
-import { Pacifico, Poppins } from 'next/font/google';
+import { Figtree, Gabarito } from 'next/font/google';
 import type { ReactNode } from 'react';
 import './globals.css';
 
-const poppins = Poppins({ subsets: ['latin'], weight: ['400', '500', '600', '800'], variable: '--font-body' });
-const pacifico = Pacifico({ subsets: ['latin'], weight: '400', variable: '--font-script' });
+const figtree = Figtree({ subsets: ['latin'], variable: '--font-body' });
+const gabarito = Gabarito({ subsets: ['latin'], variable: '--font-title' });
 const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
 export const metadata: Metadata = {
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   manifest: `${base}/manifest.webmanifest`,
   icons: { icon: `${base}/icons/icon-192.png`, apple: `${base}/icons/icon-192.png` },
 };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#1f4b54' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: [{ media: '(prefers-color-scheme: light)', color: '#ffd02e' }, { media: '(prefers-color-scheme: dark)', color: '#24242d' }] };
 
 /* The page may only talk to Google Apps Script. Next.js needs its inline start-up scripts. */
 const csp = [
@@ -23,7 +23,7 @@ const csp = [
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${poppins.variable} ${pacifico.variable}`}>
+    <html lang="en" className={`${figtree.variable} ${gabarito.variable}`}>
       <head>{process.env.NODE_ENV === 'production' && <meta httpEquiv="Content-Security-Policy" content={csp} />}</head>
       <body>{children}</body>
     </html>

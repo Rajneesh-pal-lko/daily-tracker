@@ -1,7 +1,7 @@
 import type { Habit, KeyColor, Kind } from './types';
 import { today } from './dates';
 
-export const GREY = '#8FA7AD';
+export const GREY = '#A9ADB8';
 
 export const DEFAULT_KEY: KeyColor[] = [
   { label: 'Done', color: '#6FAF8B', kind: 'done' },
@@ -20,11 +20,11 @@ export const SWATCHES = ['#7FB4C9', '#B79AC8', '#F4B9A1', '#8FA7AD', '#C9D46A'];
 export const MAX_COLORS = 5;
 
 export const MOODS = [
-  { label: 'Great', color: '#6FAF8B' },
-  { label: 'Good', color: '#BCD48A' },
-  { label: 'Okay', color: '#F2C14E' },
-  { label: 'Low', color: '#F0A57E' },
-  { label: 'Rough', color: '#E07A5F' },
+  { label: 'Great', color: '#3CCB7F' },
+  { label: 'Good', color: '#B4DC3A' },
+  { label: 'Okay', color: '#FFC93C' },
+  { label: 'Low', color: '#FF9F2E' },
+  { label: 'Rough', color: '#FF7A59' },
 ];
 
 export const IDEAS = [

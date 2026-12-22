@@ -30,3 +30,7 @@ export function addMonths(ym: string, n: number): string {
 export const format = (s: string, o: Intl.DateTimeFormatOptions) => parse(s).toLocaleDateString('en-GB', o);
 
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Every date of a "yyyy-mm" month. */
+export const monthDays = (month: string) =>
+  Array.from({ length: daysInMonth(Number(month.slice(0, 4)), Number(month.slice(5)) - 1) }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);

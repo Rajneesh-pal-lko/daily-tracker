@@ -3,7 +3,7 @@ import { readConnectLink } from '@/lib/share';
 import { isSheetUrl } from '@/lib/storage/sheet';
 import { tracker } from '@/lib/use-tracker';
 import type { Notify } from './App';
-import { Screen, paint } from './ui';
+import { Mark, Screen } from './ui';
 
 const CODE = 'https://github.com/Rajneesh-pal-lko/daily-tracker/blob/main/apps-script/Code.gs';
 
@@ -62,9 +62,16 @@ export function Connect({ notify }: { notify: Notify }) {
   );
 }
 
-/* A made-up stretch of days in the journal's colours. */
-const COLORS = ['#A8C69F', '#A8C69F', '#A8C69F', '#F2C14E', '#A8C69F', '#E07A5F', '#A8C69F', '#F2C14E', '#A8C69F', '#F6BDA8', '#A8C69F'];
+/* A made-up stretch of days, with the four marks: done, partly, missed and rest. */
+const ROWS = [
+  { color: '#FF7A59', days: 'DDDPDDRDDDDDDMDDRDDDPD' }, { color: '#4DB2FF', days: 'DPDDDDDDMDDDDDDDPDDDDD' }, { color: '#3CCB7F', days: 'MDDDPDDDDDRDDDDDDDDD' },
+  { color: '#A78BFA', days: 'DDMDDDPDDDDDDPDDDDRD' }, { color: '#FF7EB6', days: 'PDDDDDDDDMDDDPDDDDDDD' },
+];
+const KINDS = { D: 'done', P: 'partly', M: 'missed', R: 'rest' } as const;
 
 function Mosaic() {
-  return <div className="mosaic" aria-hidden="true">{Array.from({ length: 72 }, (_, i) => <i key={i} style={i < 58 ? paint(COLORS[(i * 7 + (i >> 2)) % COLORS.length]) : undefined} />)}</div>;
+  return <div className="mosaic" aria-hidden="true">{ROWS.flatMap(r => Array.from({ length: 24 }, (_, i) => {
+    const kind = KINDS[r.days[i] as keyof typeof KINDS];
+    return <Mark key={r.color + i} mark={kind && { label: '', color: r.color, kind }} />;
+  }))}</div>;
 }
