@@ -1,0 +1,45 @@
+/** How a colour counts towards the goal. */
+export type Kind = 'done' | 'partly' | 'missed' | 'rest';
+
+export interface KeyColor {
+  label: string;
+  color: string;
+  kind: Kind;
+  /** The label before an edit, so days already logged can be renamed. */
+  was?: string;
+}
+
+export interface Habit {
+  id: string;
+  name: string;
+  /** Days per week, 1 to 7. */
+  goal: number;
+  key: KeyColor[];
+  why: string;
+  reward: string;
+  /** yyyy-mm-dd */
+  start: string;
+  archived: boolean;
+}
+
+export interface Day {
+  /** Habit id to colour label. */
+  v: Record<string, string>;
+  mood?: string;
+  note?: string;
+}
+
+export interface TrackerData {
+  habits: Habit[];
+  /** yyyy-mm-dd to what happened that day. */
+  log: Record<string, Day>;
+  /** Link to the sheet, when there is one. */
+  url: string;
+}
+
+/** Every change to the tracker is one of these. Applying one twice gives the same result. */
+export type Op =
+  | { t: 'set'; date: string; id: string; v: string }
+  | { t: 'day'; date: string; field: 'mood' | 'note'; v: string }
+  | { t: 'habit'; habit: Habit }
+  | { t: 'order'; ids: string[] };

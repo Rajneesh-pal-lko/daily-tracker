@@ -1,0 +1,40 @@
+'use client';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { today } from './dates';
+import { Tracker } from './tracker';
+
+export const tracker = new Tracker();
+
+export function useTracker() {
+  const state = useSyncExternalStore(tracker.subscribe, tracker.getState, Tracker.bootState);
+
+  useEffect(() => {
+    tracker.start();
+    /* Back on the page: send what is waiting, and pick up edits made in the sheet. */
+    const visible = () => { if (document.hidden) void tracker.flush(); else tracker.refreshIfOlder(60_000); };
+    const online = () => tracker.retry();
+    const leaving = (e: BeforeUnloadEvent) => { if (tracker.getState().waiting) { void tracker.flush(); e.preventDefault(); } };
+    document.addEventListener('visibilitychange', visible);
+    addEventListener('online', online);
+    addEventListener('beforeunload', leaving);
+    return () => {
+      document.removeEventListener('visibilitychange', visible);
+      removeEventListener('online', online);
+      removeEventListener('beforeunload', leaving);
+    };
+  }, []);
+
+  return state;
+}
+
+/** Today's date, moving on when the page is opened again after midnight. */
+export function useToday() {
+  const [now, setNow] = useState(today);
+  useEffect(() => {
+    const check = () => setNow(today());
+    document.addEventListener('visibilitychange', check);
+    const id = setInterval(check, 60_000);
+    return () => { document.removeEventListener('visibilitychange', check); clearInterval(id); };
+  }, []);
+  return now;
+}
