@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { newHabit } from '@/lib/constants';
 import { addDays } from '@/lib/dates';
-import { firstPlanted, habitGrowth, plantings, plantsOf } from '@/lib/garden';
+import { bouquet, firstPlanted, habitGrowth, joined, news, plantings, plantsOf } from '@/lib/garden';
 import { allRounds, standing } from '@/lib/growth';
+import { arrange } from '@/lib/layout';
 import type { Goal, View } from '@/lib/plan';
 import { choices, current, firstChoice, isOver, rounds, tick } from '@/lib/rounds';
 import { sampleData } from '@/lib/sample';
@@ -71,22 +72,45 @@ describe('goals for a day, week, month or year', () => {
 });
 
 describe('the garden', () => {
-  it('starts a habit as a seed, and adds plants as it is kept up', () => {
-    const h = habit('h'), at = (n: number) => habitGrowth(h, did('h', range(n)), addDays(MON, n));
-    expect(at(0)).toMatchObject({ times: 0, grown: [0], next: 0 });
-    expect(at(1).grown[0]).toBeGreaterThan(0.08);
-    expect(at(6)).toMatchObject({ next: 1 });
-    expect(at(21).grown[0]).toBe(1);
-    expect([1, 7, 21, 30, 66, 100, 300].map(n => at(n).grown.length)).toEqual([1, 2, 3, 4, 5, 6, 9]);
+  it('opens one flower a day, and joins every 20 into 4 of the next size', () => {
+    expect([0, 1, 19].map(bouquet)).toEqual([[0], [1], [19]]);
+    expect([20, 21, 99].map(bouquet)).toEqual([[0, 4], [1, 4], [19, 16]]);
+    expect([100, 365].map(bouquet)).toEqual([[0, 0, 4], [5, 12, 12]]);
+    expect(bouquet(500)).toEqual([0, 0, 0, 4]);
+    expect(Math.max(...range(2000).map(n => bouquet(n).reduce((a, b) => a + b)))).toBeLessThan(80);
   });
-  it('lets three times a week grow as fast as every day', () => {
-    const weekly = habitGrowth(habit('h', { goal: 3 }), did('h', range(9)), addDays(MON, 30));
-    expect(weekly.grown[0]).toBeCloseTo((21 / 66) ** 0.7);
+  it('says what a day did, also when more than one size joins at once', () => {
+    expect([1, 19, 20, 21, 40, 100, 200, 500].map(joined)).toEqual([0, 0, 1, 0, 1, 2, 2, 3]);
+    for (const n of range(1200).slice(1)) expect(joined(n), `day ${n}`).toBe(bouquet(n - 1).reduce((most, had, i) => ((bouquet(n)[i] ?? 0) < had ? i + 1 : most), 0));
+    expect(news(3, 'daisy')).toBe('A new daisy opened.');
+    expect(news(20, 'daisy')).toBe('20 small flowers joined into 4 big ones.');
+    expect(news(100, 'daisy')).toBe('20 big flowers joined into 4 very big ones.');
+  });
+  it('starts a daily habit as a seed, counts the days it was done, and takes one back', () => {
+    const h = habit('h'), at = (n: number) => habitGrowth(h, did('h', range(n)), addDays(MON, n));
+    expect(at(0)).toMatchObject({ days: 0, flowers: [0], grown: [0] });
+    expect(at(20)).toMatchObject({ days: 20, flowers: [0, 4], grown: [] });
+    expect(at(19).flowers).toEqual([19]);
+  });
+  it('grows the bush of a weekly habit and the tree of a monthly one, with a flower for each time', () => {
+    const weekly = (n: number) => habitGrowth(habit('h', { goal: 3 }), did('h', range(n)), addDays(MON, 90));
+    expect(weekly(0).grown).toEqual([0]);
+    expect(weekly(9)).toMatchObject({ days: 9, flowers: [9], next: 20 });
+    expect(weekly(9).grown[0]).toBeCloseTo((21 / 66) ** 0.7);
+    expect([1, 28, 29, 78].map(n => weekly(n).grown.length)).toEqual([1, 1, 2, 3]);
+    expect(weekly(78).next).toBe(0);
+    expect(habitGrowth(habit('m', { monthly: 3 }), did('m', [0, 9]), addDays(MON, 9))).toMatchObject({ days: 2, flowers: [2] });
   });
   it('never shrinks, and only looks thirsty', () => {
-    const h = habit('h'), log = did('h', range(10)), early = habitGrowth(h, log, addDays(MON, 9)), late = habitGrowth(h, log, addDays(MON, 60));
-    expect(late.grown).toEqual(early.grown);
+    const h = habit('h', { goal: 5 }), log = did('h', range(10)), early = habitGrowth(h, log, addDays(MON, 9)), late = habitGrowth(h, log, addDays(MON, 60));
+    expect([late.grown, late.flowers]).toEqual([early.grown, early.flowers]);
     expect([early.thirsty, late.thirsty]).toEqual([false, true]);
+  });
+  it('leaves a flower for each day a daily goal was reached', () => {
+    let g = goal({ plant: 'tulip', steps: [{ text: 'Plan the day' }] });
+    for (const d of [0, 1, 3]) g = tick(g, 0, addDays(MON, d));
+    const view: View = { ...viewOf(sampleData('2027-06-15')), habits: [], log: {}, plan: { ...viewOf(sampleData('2027-06-15')).plan, goals: [g] } };
+    expect(plantings(view, addDays(MON, 4))[0]).toMatchObject({ flowers: [3], flower: 'tulip', text: '0%, reached 3×' });
   });
   it('gives habits different plants of the right size, and keeps to the one that was chosen', () => {
     const habits = [...range(5).map(i => habit(`d${i}`)), habit('w', { goal: 2 }), habit('m', { monthly: 3, plant: 'maple' }), habit('x', { plant: 'maple' })];
@@ -101,6 +125,42 @@ describe('the garden', () => {
     expect(all).toHaveLength(view.habits.length + view.plan.goals.length);
     const start = firstPlanted(view, '2027-06-15'), then = plantings(view, start, '2027-06-15');
     expect(then.length).toBe(view.habits.length);
-    expect(then.every(p => p.grown.length === 1 && p.grown[0]! < 0.3)).toBe(true);
+    expect(then.every(p => p.flowers.reduce((a, b) => a + b) <= 1 && p.grown.every(g => g < 0.3))).toBe(true);
+  });
+  it('puts each habit near its goals, and each goal near its habits', () => {
+    const all = plantings(viewOf(sampleData('2027-06-15')), '2027-06-15');
+    for (const p of all) for (const id of p.near) expect(all.find(q => q.id === id)?.near).toContain(p.id);
+    expect(all.some(p => p.near.length)).toBe(true);
+  });
+});
+
+describe('where everything stands', () => {
+  const sizes = ['flower', 'flower', 'bush', 'tree', 'giant'] as const;
+  const some = (n: number) => range(n).map(i => ({ id: `p${String(i).padStart(3, '0')}`, seed: i * 7919 + 13, size: sizes[i % sizes.length]!, near: [] as string[] }));
+  const widths = [340, 390, 768, 1280, 2094];
+
+  it('is inside the garden, on the lawn, at every width', () => {
+    for (const how of ['natural', 'rows', 'strip'] as const) for (const w of widths) for (const n of [1, 12, 40]) {
+      const place = arrange(some(n), w, how);
+      expect(place.spots.size).toBe(n);
+      for (const [id, { x, y }] of place.spots) expect(x > 0 && x < place.w && y > place.horizon && y < place.h, `${how} ${w} ${n} ${id}`).toBe(true);
+    }
+  });
+  it('is the same every time, and stays when something new is planted', () => {
+    for (const w of widths) {
+      const before = arrange(some(11), w, 'natural'), after = arrange(some(12), w, 'natural');
+      expect([...arrange([...some(11)].reverse(), w, 'natural').spots]).toEqual([...before.spots]);
+      if (after.h === before.h) for (const [id, spot] of before.spots) expect(after.spots.get(id)).toEqual(spot);
+    }
+  });
+  it('is scattered: no two in one line, and none on top of another', () => {
+    const spots = [...arrange(some(12), 1280, 'natural').spots.values()];
+    expect(new Set(spots.map(s => s.y)).size).toBeGreaterThan(9);
+    for (const [i, a] of spots.entries()) for (const b of spots.slice(i + 1)) expect(Math.hypot(a.x - b.x, (a.y - b.y) * 2)).toBeGreaterThan(70);
+  });
+  it('has one part for each size in rows, the great trees at the back', () => {
+    const plants = some(20), { rows, spots } = arrange(plants, 1280, 'rows');
+    expect(rows.map(r => r.size)).toEqual(['giant', 'tree', 'bush', 'flower']);
+    for (const { size, feet } of rows) expect(new Set(plants.filter(p => p.size === size).map(p => spots.get(p.id)!.y))).toEqual(new Set(feet.map(Math.round)));
   });
 });

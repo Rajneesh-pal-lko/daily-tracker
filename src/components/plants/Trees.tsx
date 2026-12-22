@@ -185,7 +185,7 @@ export function Pine({ g, seed, id }: Art) {
   const cones = Array.from({ length: Math.round(12 * from(g, 0.55, 1)) }, () => { const t = tier(rnd() * (tiers - 2)), u = (rnd() - 0.5) * 1.3; return { x: u * t.w, y: t.y - t.h * 0.16 + Math.abs(u) * -6 }; });
   return (
     <>
-      <defs><linearGradient id={id} x1="0" x2="1" y1="0" y2=".35"><stop stopColor="#5fb37c" /><stop offset=".45" stopColor="#2f8a5d" /><stop offset="1" stopColor="#1f6b4c" /></linearGradient></defs>
+      <defs><linearGradient id={id} gradientUnits="userSpaceOnUse" x1={-80 * k} x2={80 * k} y1={-H * 0.6} y2={-H * 0.4}><stop stopColor="#5fb37c" /><stop offset=".45" stopColor="#2f8a5d" /><stop offset="1" stopColor="#1f6b4c" /></linearGradient></defs>
       <path fill="#7a5238" d={`M${-9 * k} 3L${-6 * k} ${-base - 30}H${6 * k}L${10 * k} 3z`} /><path fill="#5b3a28" d={`M${1 * k} 3L${1 * k} ${-base - 30}H${6 * k}L${10 * k} 3z`} />
       {Array.from({ length: tiers }, (_, i) => { const t = tier(i), r = random(seed + i * 91); return <g key={i}><path fill="#154d3a" d={branch(t, 5 * k, 1.02, r)} /><path fill={`url(#${id})`} d={branch(t, 0, 0.97, r)} /><path fill="#8fd49a" opacity=".5" d={leaf(-t.w * 0.12, t.y - t.h * 0.62, t.w * 0.62, 2.45, 0.1) + leaf(-t.w * 0.2, t.y - t.h * 0.32, t.w * 0.6, 2.75, 0.09)} /></g>; })}
       <path fill="#a8693c" d={cones.map(c => leaf(c.x, c.y, 12 * k, 1.57, 0.4)).join('')} /><path fill="#cf935c" d={cones.map(c => leaf(c.x - 1.4, c.y + 1, 8 * k, 1.57, 0.25)).join('')} />

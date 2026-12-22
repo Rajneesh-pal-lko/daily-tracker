@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { plural } from '@/lib/constants';
 import { MONTHS, addDays, format, monday, monthDays } from '@/lib/dates';
-import { habitGrowth, plantsOf } from '@/lib/garden';
+import { flowerOf, habitGrowth, plantsOf } from '@/lib/garden';
 import { PERIODS, duePerDay, howOften, isDaily, type Goal, type Period, type View } from '@/lib/plan';
 import { PERIOD_NAMES, isOver, lastMonths } from '@/lib/rounds';
 import { numberOf, type Plant } from '@/lib/species';
@@ -95,10 +95,11 @@ function HabitCard({ h, plant, data, now, rhythm, onEdit, onUp, onDown }: { h: H
   const s = streak(h, data.log, now), waters = data.plan.goals.filter(g => g.habits.includes(h.id) && !isOver(g, now)), g = habitGrowth(h, data.log, now);
   return (
     <article className="card habit-card" aria-label={h.name} style={paint(h.key[0]?.color)}>
-      <PlantArt plant={plant} grown={g.grown} seed={numberOf(h.id)} thirsty={g.thirsty} />
+      <PlantArt plant={plant} grown={g.grown} flowers={g.flowers} flower={flowerOf(plant)} seed={numberOf(h.id)} thirsty={g.thirsty} />
       <div className="about"><h3>{h.name}</h3>
         <p className="soft">{[soFar(h, data.log, now) || howOften(h), s.run > 1 && `${plural(s.run, s.unit)} in a row`].filter(Boolean).join(' · ')}</p>
-        {waters.length > 0 && <p className="soft waters"><Drop />{waters.map(w => w.name).join(', ')}</p>}
+        {waters.length > 0 ? <p className="soft waters"><Drop />{waters.map(w => w.name).join(', ')}</p>
+          : <button type="button" className="link small" aria-label={`Choose a goal for ${h.name}`} onClick={onEdit}>Choose a goal for it</button>}
       </div>
       <History h={h} data={data} now={now} rhythm={rhythm} />
       <div className="chips nowrap">

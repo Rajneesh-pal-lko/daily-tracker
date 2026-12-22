@@ -62,7 +62,7 @@ export function Lavender({ g, seed }: Art) {
     <>{Array.from({ length: stems }, (_, i) => {
       const u = stems === 1 ? 0 : (i / (stems - 1)) * 2 - 1, h = 88 * mix(0.45, 1, Math.sqrt(g)) * mix(0.86, 1.08, rnd()) * (1 - Math.abs(u) * 0.14), x = u * 33 * mix(0.6, 1, g), spike = h * mix(0.2, 0.46, from(g, 0.1, 0.9)), at = (v: number) => u * 3 + (x - u * 3) * v * v;
       const beads = Array.from({ length: Math.ceil(spike / 5) }, (_, j) => { const v = j / Math.ceil(spike / 5), y = -h + spike * (1 - v); return { x: at(-y / h), y, w: mix(3.9, 1.7, v) }; });
-      return <g key={i}><path d={`M${u * 3} 2Q${u * 3} ${-h * 0.5} ${x} ${-h}`} stroke="#6fa56a" strokeWidth="2" fill="none" strokeLinecap="round" /><path fill="#8dbd80" d={leaf(at(0.2), -h * 0.2, 20 * from(g, 0, 0.4), u < 0 ? -2.2 : -0.95, 0.12)} />
+      return <g key={i}><path d={`M${u * 3} 2Q${u * 3} ${-h * 0.5} ${x} ${-h}`} stroke="#5b9157" strokeWidth="2.2" fill="none" strokeLinecap="round" /><path fill="#6f9f62" d={leaf(at(0.2), -h * 0.2, 20 * from(g, 0, 0.4), u < 0 ? -2.2 : -0.95, 0.12)} />
         <path fill="#6d4fc0" d={beads.map(b => circle(b.x - b.w * 0.6, b.y + 1, b.w * 0.66) + circle(b.x + b.w * 0.6, b.y + 1, b.w * 0.66)).join('')} /><path fill="#9a7fe8" d={beads.map(b => circle(b.x - b.w * 0.55, b.y, b.w * 0.5) + circle(b.x + b.w * 0.3, b.y, b.w * 0.5)).join('')} /><path fill="#cdbcff" d={beads.filter((_, j) => j % 2 === 0).map(b => circle(b.x - b.w * 0.5, b.y - 0.8, b.w * 0.26)).join('')} /></g>;
     })}</>
   );

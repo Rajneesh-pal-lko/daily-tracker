@@ -75,9 +75,9 @@ export function App() {
   const openDay = (d: string) => { pickDay(d); go('today'); };
   const add = (rhythm: Partial<Habit> = {}) => { const h = { ...newHabit(), ...rhythm }; setEditing({ habit: withMarkers([...data.habits, h]).at(-1)!, isNew: true }); };
   const edit = (habit: Habit) => setEditing({ habit, isNew: false });
-  const plant = (name: string, period: Period) => {
+  const plant = (name: string, period: Period, habits: string[] = []) => {
     const p = period === 'own' ? 'month' : period;
-    setPlanting({ isNew: true, goal: { id: newId(), name, plant: freshPlant(data, SIZE_OF[p]), reward: '', period, repeat: p === 'day' || p === 'week', ...firstChoice(p, now), habits: [], steps: [] } });
+    setPlanting({ isNew: true, goal: { id: newId(), name, plant: freshPlant(data, SIZE_OF[p]), reward: '', period, repeat: p === 'day' || p === 'week', ...firstChoice(p, now), habits, steps: [] } });
   };
   const editGoal = (goal: Goal) => setPlanting({ goal, isNew: false });
   const leave = () => { if (tracker.disconnect()) go('today'); else notify('Some changes are not in your sheet yet. Wait until they are saved.'); };
@@ -111,7 +111,7 @@ export function App() {
         {ready && <button type="button" className="gear" aria-label="Settings" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><Icon d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5" size={22} /><span>Settings</span></button>}
       </header>
       <div className="page">{screen}</div>
-      {editing && <HabitDialog key={editing.habit.id} {...editing} habits={data.habits} goals={data.plan.goals} onClose={() => setEditing(null)} notify={notify} />}
+      {editing && <HabitDialog key={editing.habit.id} {...editing} habits={data.habits} goals={data.plan.goals} onClose={() => setEditing(null)} onNewGoal={id => plant('', 'month', [id])} notify={notify} />}
       {planting && <GoalDialog key={planting.goal.id} {...planting} now={now} freshPlant={size => freshPlant(data, size)} habits={data.habits.filter(h => !h.archived)} onClose={() => setPlanting(null)} onAddHabit={() => { setPlanting(null); add(); }} notify={notify} />}
       {toast && <div id="toast" role="status"><span>{toast.text}</span>{toast.undo && <button type="button" onClick={() => { toast.undo?.(); setToast(null); }}>Undo</button>}</div>}
     </>

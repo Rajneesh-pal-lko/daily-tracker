@@ -226,26 +226,27 @@ test('a daily goal is ticked on Today, and starts again the next morning', async
   await expect(goal).toContainText('1 to go today.');
   await expect(goal.getByRole('checkbox')).not.toBeChecked();
   await tab(page, 'Garden');
-  await expect(page.getByRole('button', { name: 'Finish one important task: 0%, reached 1×' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Finish one important task: 0%, reached 1×/ })).toBeVisible();
 });
 
 test('garden: habits and goals grow in one place, can be watered there, and go back in time', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'Try it with sample data' }).click();
   await tab(page, 'Garden');
-  const plants = page.locator('.plot'), show = page.getByRole('group', { name: 'Show in the garden' });
+  const plants = page.locator('.spot'), show = page.getByRole('group', { name: 'Show in the garden' });
   await expect(plants).toHaveCount(11);
   await expect(page.getByRole('slider')).toBeInViewport();
+  await expect(page.getByText('In the garden now:')).toBeVisible();
   await show.getByRole('button', { name: 'Goals' }).click();
   await expect(plants).toHaveCount(5);
   await show.getByRole('button', { name: 'Everything' }).click();
-  await expect(page.locator('.fly')).toHaveCount(3);
-  await page.getByRole('button', { name: /^Sleep by 11 pm: / }).click();
+  await expect(page.getByText('3 habits done today')).toBeVisible();
+  await page.getByRole('button', { name: /^Sleep by 11 pm: / }).press('Enter');
   await page.getByRole('button', { name: 'I did it today' }).click();
-  await expect(page.getByText('Sleep by 11 pm done.')).toBeVisible();
-  await expect(page.locator('.fly')).toHaveCount(4);
+  await expect(page.getByText(/^Sleep by 11 pm done\./)).toBeVisible();
+  await expect(page.getByText('4 habits done today')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.locator('.fly')).toHaveCount(3);
+  await expect(page.getByText('3 habits done today')).toBeVisible();
 
   await page.getByRole('slider').fill('10');
   await expect(plants).toHaveCount(6);
@@ -253,6 +254,86 @@ test('garden: habits and goals grow in one place, can be watered there, and go b
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
   await expect(plants).toHaveCount(11, { timeout: 15_000 });
   await expect(page.getByRole('button', { name: 'Watch it grow' })).toBeVisible();
+});
+
+test('garden: names are hidden or shown, one shows when you point at it, and it can stand in rows', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Try it with sample data' }).click();
+  await tab(page, 'Garden');
+  const shown = page.locator('.spot.shown'), read = page.getByRole('button', { name: /^Read 10 pages: / });
+  await expect(page.locator('.spot')).toHaveCount(11);
+  await expect(shown).toHaveCount(0);
+  await read.focus();
+  await expect(read.locator('.tag')).toHaveCSS('opacity', '1');
+  await expect(page.locator('.spot:not(.shown) .tag').first()).toHaveCSS('opacity', '0');
+  await page.getByRole('button', { name: 'Show names' }).click();
+  await expect(shown).toHaveCount(11);
+  await page.getByRole('button', { name: 'Hide names' }).click();
+  await expect(shown).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'In rows' }).click();
+  await expect(page.getByRole('heading', { name: /^Great trees/ })).toBeVisible();
+  await expect(shown).toHaveCount(11);
+  await page.reload();
+  await page.getByRole('button', { name: 'Try it with sample data' }).click();
+  await tab(page, 'Garden');
+  await expect(page.getByRole('button', { name: 'In rows' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+/** The moving layer of the garden as one number, or 0 when nothing is drawn. */
+const picture = (page: Page) => page.evaluate(() => {
+  const c = document.querySelectorAll<HTMLCanvasElement>('.land canvas')[1]!, { data } = c.getContext('2d')!.getImageData(0, 0, c.width, Math.min(c.height, 1200));
+  let sum = 0;
+  for (let i = 0; i < data.length; i += 44) sum = (sum * 31 + data[i]!) % 1_000_000_007;
+  return sum;
+});
+
+test('garden: it is drawn and moves', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Try it with sample data' }).click();
+  await tab(page, 'Garden');
+  await expect.poll(() => picture(page)).not.toBe(0);
+  const before = await picture(page);
+  await expect.poll(() => picture(page)).not.toBe(before);
+  await page.getByRole('button', { name: 'Stop the movement' }).click();
+  const still = await picture(page);
+  await page.waitForTimeout(400);
+  expect(await picture(page)).toBe(still);
+});
+
+test('garden: it is drawn but stands still for people who want less motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Try it with sample data' }).click();
+  await expect.poll(() => picture(page)).not.toBe(0);
+  await tab(page, 'Garden');
+  await expect(page.locator('.spot')).toHaveCount(11);
+  await expect.poll(() => picture(page)).not.toBe(0);
+  const still = await picture(page);
+  await page.waitForTimeout(400);
+  expect(await picture(page)).toBe(still);
+});
+
+test('garden: 20 small flowers join into 4 big ones, and Undo splits them again', async ({ page, context }) => {
+  (await open(context, fakeSheet())).down = true;
+  await page.goto('./');
+  await page.clock.setFixedTime('2027-03-21T10:00:00');
+  await page.evaluate(() => {
+    const key = [{ label: 'Done', color: '#6FAF8B', kind: 'done' }], log: Record<string, unknown> = {};
+    for (let d = 2; d <= 20; d++) log[`2027-03-${String(d).padStart(2, '0')}`] = { v: { h: 'Done' } };
+    localStorage.setItem('dailytracker.connect', JSON.stringify({ url: 'https://script.google.com/macros/s/x/exec', key: 'k' }));
+    localStorage.setItem('dailytracker.data', JSON.stringify({ habits: [{ id: 'h', name: 'Walk', goal: 7, why: '', reward: '', key, start: '2027-03-01', archived: false }], log, url: '' }));
+  });
+  await page.reload();
+  await tab(page, 'Garden');
+  const walk = page.getByRole('button', { name: /^Walk: / }), dialog = page.getByRole('dialog');
+  await walk.press('Enter');
+  await expect(dialog).toContainText('19 small flowers. 1 more');
+  await dialog.getByRole('button', { name: 'I did it today' }).click();
+  await expect(page.getByText('20 small flowers joined into 4 big ones.')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await walk.press('Enter');
+  await expect(dialog).toContainText('19 small flowers. 1 more');
 });
 
 test('themes: each one works, and the choice is there before the page is drawn', async ({ page }) => {

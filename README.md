@@ -22,8 +22,10 @@ A daily habit tracker and journal. Mark each habit, colour your year square by s
 | `src/lib/stats.ts` | Streaks, goal percentages and patterns |
 | `src/lib/palette.ts` | Gives each habit its own marker colour |
 | `src/lib/plan.ts`, `rounds.ts`, `growth.ts` | Goals: how they are saved, when they start again, and how far each has grown |
-| `src/lib/garden.ts`, `species.ts` | What stands in the garden, and how the plants of a habit grow |
+| `src/lib/garden.ts`, `species.ts` | What stands in the garden, how many flowers a habit has, and how its plants grow |
+| `src/lib/layout.ts` | Where each plant stands, scattered or in rows |
 | `src/components/plants/` | The drawings: 22 plants, each drawn from a seed number and how far it has grown |
+| `src/components/garden/` | The living garden: `world.ts` draws it, `wind.ts` is the wind, `animals.ts` how animals look and `life.ts` what they do |
 | `src/lib/theme.ts` | The themes. Their colours are at the top of `src/app/globals.css` |
 | `src/lib/share.ts` | The link behind the "Use it on your phone" code, and the calendar reminder |
 | `src/lib/storage/` | Where the data lives. `types.ts` is the interface and `sheet.ts` is the Google Sheets version |
@@ -41,7 +43,9 @@ Screens only use the `TrackerStorage` interface. To add another home for the dat
 - A habit with a smaller goal, such as 3 days a week, has a streak in weeks that reached the goal.
 - A goal is a plant. Each day a linked habit is done waters it once (half for partly), and a finished one-time task waters it three times, or once on a goal for a day or a week. A daily habit may miss one day in seven, so a day off a week is fine. On a goal for one day, every habit counts once. It gets thirsty after some dry days, but never dies or shrinks.
 - A goal is for a day, a week, a month, a year or its own dates. It can start again each time, and then every round that was reached leaves a plant.
-- In the garden, daily things are flowers, weekly ones bushes, monthly ones small trees, and goals for a year great trees. A habit starts with one plant and gets more after 7, 21, 30, 66, 100, 150, 220 and 300 days of keeping it up. For a habit that is not daily, those days are worked out from how often it is planned.
+- In the garden, each day a habit is done opens one flower. 20 small flowers join into 4 big ones, 20 big ones into 4 very big ones, and 20 of those into 4 giants, so a year fits in: day 365 is 12 very big, 12 big and 5 small flowers. This is counted from the log each time and never saved, so Undo splits them again.
+- Weekly habits also have a bush, monthly ones a small tree, and goals for a year are great trees. A second and third bush or tree join after months of keeping it up.
+- The animals, the wind and the birds are different every time the garden is opened. They do not mean anything, except that every habit done today brings one more butterfly, and all of them a rainbow.
 - Each goal, monthly habit and chosen plant is saved as text in the Note of its own day before 2000-01-02 in the Log tab, so an older `Code.gs` keeps them too, and two devices do not overwrite each other's goals. Leave those rows alone.
 - Rest days never count against you.
 

@@ -1,13 +1,7 @@
 /* Small helpers that write SVG paths. The ground is y = 0, and up is negative. */
 
-export type Random = () => number;
-/** The same plant gets the same shape every time. */
-export function random(seed: number): Random {
-  let s = (seed % 2147483646) + 1;
-  const next = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  next(); next();
-  return next;
-}
+import { random, type Random } from '@/lib/random';
+export { random, type Random };
 
 /** 0 until a, 1 from b, and in between on the way. */
 export const from = (g: number, a: number, b: number) => Math.min(1, Math.max(0, (g - a) / (b - a)));

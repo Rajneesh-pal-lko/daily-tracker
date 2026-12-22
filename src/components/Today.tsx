@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { IDEAS, MOODS, newHabit, percent, plural } from '@/lib/constants';
 import { addDays, format, monday, parse } from '@/lib/dates';
+import { flowerOf, habitGrowth, joined, news, plantsOf } from '@/lib/garden';
 import { allRounds, standing } from '@/lib/growth';
 import { isDaily, type View } from '@/lib/plan';
 import { isOver } from '@/lib/rounds';
@@ -33,9 +34,10 @@ export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGar
     if (k?.kind !== 'done' && k?.kind !== 'partly') return;
     setWatered(w => ({ id: h.id, n: (w?.n ?? 0) + 1 }));
     const goals = data.plan.goals.filter(g => g.habits.includes(h.id) && date >= g.start && !isOver(g, now));
-    if (!goals.length) return;
     const log = { ...data.log, [date]: { ...day, v: { ...day?.v, [h.id]: k.label } } };
-    notify(`Watered: ${goals.map(g => `${g.name}, ${percent(allRounds(g, data.habits, log, now).now.grown)} grown`).join('; ')}`);
+    const before = habitGrowth(h, data.log, now).days, { days } = habitGrowth(h, log, now), join = days > before && joined(days) ? news(days, flowerOf(plantsOf(habits).get(h.id)!)) : '';
+    const text = [goals.length && `Watered: ${goals.map(g => `${g.name}, ${percent(allRounds(g, data.habits, log, now).now.grown)} grown`).join('; ')}`, join].filter(Boolean).join('. ');
+    if (text) notify(text);
   }
 
   return (

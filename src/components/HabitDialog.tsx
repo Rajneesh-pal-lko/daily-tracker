@@ -14,12 +14,15 @@ const clean = (s: string) => s.replace(/[|=]/g, '/').trim();
 
 type Row = KeyColor & { row: number };
 
-export function HabitDialog({ habit, isNew, habits, goals, onClose, notify }: { habit: Habit; isNew: boolean; habits: Habit[]; goals: Goal[]; onClose: () => void; notify: Notify }) {
+export function HabitDialog({ habit, isNew, habits, goals, onClose, onNewGoal, notify }: {
+  habit: Habit; isNew: boolean; habits: Habit[]; goals: Goal[]; onClose: () => void; /** To plant a goal for this habit right after. */ onNewGoal: (habit: string) => void; notify: Notify;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(habit);
   const [colors, setColors] = useState<Row[]>(() => habit.key.map((k, row) => ({ ...k, was: isNew ? undefined : k.label, row })));
   const before = goals.filter(g => g.habits.includes(habit.id)).map(g => g.id);
   const [waters, setWaters] = useState(before);
+  const [newGoal, setNewGoal] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => { const d = ref.current; d?.showModal(); return () => d?.close(); }, []);
@@ -50,6 +53,7 @@ export function HabitDialog({ habit, isNew, habits, goals, onClose, notify }: { 
       if (linked !== before.includes(g.id)) editGoal(g.id, x => ({ ...x, habits: [...x.habits.filter(id => id !== draft.id), ...(linked ? [draft.id] : [])] }));
     }
     onClose();
+    if (newGoal) onNewGoal(draft.id);
   }
 
   function archive() {
@@ -71,7 +75,11 @@ export function HabitDialog({ habit, isNew, habits, goals, onClose, notify }: { 
           </div>
           {often === 'week' && <select aria-label="Days a week" value={draft.goal} onChange={e => field({ goal: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{plural(n, 'day')} a week</option>)}</select>}
           {often === 'month' && <select aria-label="Days a month" value={draft.monthly} onChange={e => field({ monthly: Number(e.target.value) })}>{Array.from({ length: 20 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{plural(n, 'day')} a month</option>)}</select>}</div>
-        {goals.length > 0 && <div><h3>Goals it waters</h3><div className="chips" role="group" aria-label="Goals it waters">{goals.map(g => <Chip key={g.id} pressed={waters.includes(g.id)} onClick={() => setWaters(w => (w.includes(g.id) ? w.filter(x => x !== g.id) : [...w, g.id]))}>{g.name}</Chip>)}</div></div>}
+        <div><h3>Goals it waters</h3><p className="soft">Each time you do it, these grow too. One habit can help more than one goal.</p>
+          <div className="chips" role="group" aria-label="Goals it waters">
+            {goals.map(g => <Chip key={g.id} pressed={waters.includes(g.id)} onClick={() => setWaters(w => (w.includes(g.id) ? w.filter(x => x !== g.id) : [...w, g.id]))}>{g.name}</Chip>)}
+            <Chip pressed={newGoal} onClick={() => setNewGoal(!newGoal)}>+ A new goal</Chip>
+          </div>{newGoal && <p className="soft">You can plant it right after saving this habit.</p>}</div>
         <div><h3>In the garden</h3><PlantPicker size={size} value={plant} onPick={p => field({ plant: p })} /></div>
         <div>
           <h3>Colour key</h3>
