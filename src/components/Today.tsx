@@ -1,22 +1,37 @@
 import { useState } from 'react';
-import { IDEAS, MOODS, newHabit, plural } from '@/lib/constants';
+import { IDEAS, MOODS, newHabit, percent, plural } from '@/lib/constants';
 import { addDays, format, monday, parse } from '@/lib/dates';
-import { dayShare, mark, streak, week } from '@/lib/stats';
-import type { Habit, TrackerData } from '@/lib/types';
+import { growth } from '@/lib/growth';
+import { isDaily, type View } from '@/lib/plan';
+import { dayShare, mark, soFar, streak } from '@/lib/stats';
+import type { Habit, KeyColor } from '@/lib/types';
 import { tracker } from '@/lib/use-tracker';
+import type { Notify } from './App';
+import { Garden } from './Garden';
+import { Drop } from './Habits';
 import { Arrows, Chip, Face, Icon, Mark, Screen, Sign, paint } from './ui';
 
-export function Today({ data, now, date, onDate, onAdd, onManage }: {
-  data: TrackerData; now: string; date: string; onDate: (d: string) => void; onAdd: () => void; onManage: () => void;
+export function Today({ data, now, date, onDate, onAdd, onManage, notify }: {
+  data: View; now: string; date: string; onDate: (d: string) => void; onAdd: () => void; onManage: () => void; notify: Notify;
 }) {
+  const [watered, setWatered] = useState<{ id: string; n: number } | null>(null);
   const habits = data.habits.filter(h => !h.archived);
   const day = data.log[date], yesterday = addDays(now, -1);
   const marked = habits.filter(h => day?.v[h.id]).length;
-  const missing = habits.filter(h => h.goal === 7 && h.start < now && !data.log[yesterday]?.v[h.id]).length;
+  const missing = habits.filter(h => isDaily(h) && h.start < now && !data.log[yesterday]?.v[h.id]).length;
   const title = date === now ? 'Today' : date === yesterday ? 'Yesterday' : format(date, { weekday: 'long' });
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday(date), i));
 
   if (!habits.length) return <Screen title="What do you want to track?" text="Pick two or three to start. Small and steady works best, and you can add more any time."><FirstHabits onAdd={onAdd} /></Screen>;
+
+  /** A linked habit that was just done waters its goals: say how far they have grown. */
+  function done(h: Habit, k: KeyColor | undefined) {
+    const goals = data.plan.goals.filter(g => g.habits.includes(h.id) && date >= g.start);
+    if (!goals.length || (k?.kind !== 'done' && k?.kind !== 'partly')) return;
+    setWatered(w => ({ id: h.id, n: (w?.n ?? 0) + 1 }));
+    const log = { ...data.log, [date]: { ...day, v: { ...day?.v, [h.id]: k.label } } };
+    notify(`Watered: ${goals.map(g => `${g.name}, ${percent(growth(g, data.habits, log, now).grown)} grown`).join('; ')}`);
+  }
 
   return (
     <Screen title={title}
@@ -36,10 +51,11 @@ export function Today({ data, now, date, onDate, onAdd, onManage }: {
         <section aria-label="Habits">
           <div className="head"><h2>{marked === habits.length ? 'All coloured in. Well done.' : `${marked} of ${habits.length} coloured in`}</h2><button type="button" className="link" onClick={onManage}>Edit habits</button></div>
           <div className="tiles">
-            {habits.map(h => <Tile key={h.id + date} habit={h} data={data} now={now} date={date} />)}
+            {habits.map(h => <Tile key={h.id + date} habit={h} data={data} now={now} date={date} onDone={k => done(h, k)} />)}
             <button type="button" className="add" onClick={onAdd}><Icon d="M12 5v14M5 12h14" size={26} />Add a habit</button>
           </div>
         </section>
+        {data.plan.goals.length > 0 && <section aria-label="Your garden"><div className="head"><h2>Your garden</h2><button type="button" className="link" onClick={onManage}>See goals</button></div><Garden data={data} now={now} onPick={onManage} watered={watered} /></section>}
         <section className="card day">
           <div><h2>How was the day?</h2>
             <div className="moods" role="group" aria-label="Mood">{MOODS.map(m => {
@@ -56,12 +72,12 @@ export function Today({ data, now, date, onDate, onAdd, onManage }: {
 }
 
 /** Tap anywhere on the tile to colour it in. The other colours of the key open from the dots. */
-function Tile({ habit: h, data, now, date }: { habit: Habit; data: TrackerData; now: string; date: string }) {
+function Tile({ habit: h, data, now, date, onDone }: { habit: Habit; data: View; now: string; date: string; onDone: (k: KeyColor | undefined) => void }) {
   const [open, setOpen] = useState(false);
   const [tapped, setTapped] = useState(false); // only a tap plays the colour flooding in, not opening the page
   const current = mark(h, data.log, date), main = h.key[0]!;
-  const s = streak(h, data.log, now), done = week(h, data.log, date).done;
-  const set = (v: string) => { setTapped(true); tracker.change({ t: 'set', date, id: h.id, v }); };
+  const s = streak(h, data.log, now), waters = data.plan.goals.some(g => g.habits.includes(h.id));
+  const set = (v: string) => { setTapped(true); tracker.change({ t: 'set', date, id: h.id, v }); onDone(h.key.find(k => k.label === v)); };
 
   return (
     <article className={`tile${current ? ' on' : ''}${open ? ' open' : ''}${tapped ? ' tapped' : ''}`} aria-label={h.name} style={paint((current ?? main).color)}>
@@ -69,8 +85,8 @@ function Tile({ habit: h, data, now, date }: { habit: Habit; data: TrackerData; 
         aria-label={current ? `${h.name}: ${current.label}. Clear` : `Mark ${h.name}: ${main.label}`} />
       <div className="tile-text">
         {current && <i className="flood" key={current.label} />}
-        <h3>{h.name}</h3>
-        <p>{current ? current.label : h.goal < 7 ? `${done} of ${h.goal} this week` : 'Every day'}</p>
+        <h3>{h.name}{waters && <Drop />}</h3>
+        <p>{current ? current.label : soFar(h, data.log, date) || 'Every day'}</p>
         <div className="tile-foot">
           <span>{s.run > 1 ? `${plural(s.run, s.unit)} in a row` : ' '}</span>
           <span className="recent" aria-hidden="true">{Array.from({ length: 7 }, (_, i) => addDays(date, i - 6)).map(d => <Mark key={d} mark={mark(h, data.log, d)} />)}</span>

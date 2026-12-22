@@ -1,6 +1,7 @@
 import { Fragment, useState, type CSSProperties, type ReactNode } from 'react';
 import { percent, plural } from '@/lib/constants';
 import { MONTHS, addDays, daysInMonth, format, monday } from '@/lib/dates';
+import { howOften } from '@/lib/plan';
 import { averageRate, countsAsDone, dayShare, mark, rate, streak } from '@/lib/stats';
 import type { Habit, TrackerData } from '@/lib/types';
 import { tracker } from '@/lib/use-tracker';
@@ -115,10 +116,10 @@ function OneHabit({ h, data, now, year, onEdit, notify }: { h: Habit; data: Trac
         <section className="card nums">
           <div><div className="big">{s.run}</div><span className="soft">{s.unit} streak now</span></div>
           <div><div className="big">{s.best}</div><span className="soft">best {s.unit} streak</span></div>
-          <div className="wide"><div className="big">{percent(rate(h, data.log, `${year}-01-01`, `${year}-12-31`, now))}</div><span className="soft">of your goal in {year}: {h.goal === 7 ? 'every day' : `${plural(h.goal, 'day')} a week`}</span></div>
+          <div className="wide"><div className="big">{percent(rate(h, data.log, `${year}-01-01`, `${year}-12-31`, now))}</div><span className="soft">of your goal in {year}: {howOften(h).toLowerCase()}</span></div>
         </section>
         <section className="card stack">
-          <div><h2>Streak badges</h2><p className="soft">{next ? `Next: ${plural(next, s.unit)}.` : 'You have them all.'} {s.unit === 'day' ? 'One missed day a week is forgiven.' : `Each week with ${plural(h.goal, 'day')} counts.`}</p></div>
+          <div><h2>Streak badges</h2><p className="soft">{next ? `Next: ${plural(next, s.unit)}.` : 'You have them all.'} {s.unit === 'day' ? 'One missed day a week is forgiven.' : `Each ${s.unit} with ${plural(h.monthly ?? h.goal, 'day')} counts.`}</p></div>
           <div className="badges">{s.badges.map(b => <span key={b} className={s.best >= b ? 'got' : undefined} title={s.best >= b ? 'Reached' : 'Not reached yet'}>{b}</span>)}</div>
           {h.reward && <p><Icon d="M4 9h16v4H4zM6 13v7h12v-7M12 9v11M12 9c-5 0-5-5-2-5 1.5 0 2 2 2 5 0-3 .5-5 2-5 3 0 3 5-2 5" size={20} /> {h.reward}</p>}
           <button type="button" className="btn alt" onClick={() => onEdit(h)}>Edit habit</button>

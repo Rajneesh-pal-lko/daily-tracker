@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newHabit } from '@/lib/constants';
 import { addDays, addMonths, monday } from '@/lib/dates';
-import { dayShare, patterns, rate, streak } from '@/lib/stats';
+import { dayShare, patterns, rate, soFar, streak } from '@/lib/stats';
 import type { TrackerData } from '@/lib/types';
 
 const NOW = '2027-03-10'; // a Wednesday
@@ -51,6 +51,20 @@ describe('weekly streak', () => {
   });
   it('is broken by a finished week below the goal', () => {
     expect(streak(habit(3), log('DDD....D......D', '2027-02-22'), NOW)).toMatchObject({ run: 0, best: 1 });
+  });
+});
+
+describe('monthly habit', () => {
+  const twice = { ...habit(1, '2027-01-01'), monthly: 2 };
+  it('has a streak in months that reached the number', () => {
+    const days = { ...log('D...D', '2027-01-05'), ...log('D......D', '2027-02-10') };
+    expect(streak(twice, days, NOW)).toMatchObject({ run: 2, best: 2, unit: 'month' });
+    expect(streak(twice, log('D', '2027-02-10'), NOW)).toMatchObject({ run: 0 });
+  });
+  it('is measured against the days of its month', () => {
+    expect(rate(twice, log('DD', '2027-02-10'), '2027-02-01', '2027-02-28', NOW)).toBeCloseTo(1);
+    expect(rate(twice, log('D', '2027-02-10'), '2027-02-01', '2027-02-28', NOW)).toBeCloseTo(0.5);
+    expect(soFar(twice, log('D', '2027-03-02'), NOW)).toBe('1 of 2 this month');
   });
 });
 

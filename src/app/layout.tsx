@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Figtree, Gabarito } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { THEME_SCRIPT } from '@/lib/theme';
 import './globals.css';
 
 const figtree = Figtree({ subsets: ['latin'], variable: '--font-body' });
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
   manifest: `${base}/manifest.webmanifest`,
   icons: { icon: `${base}/icons/icon-192.png`, apple: `${base}/icons/icon-192.png` },
 };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: [{ media: '(prefers-color-scheme: light)', color: '#ffd02e' }, { media: '(prefers-color-scheme: dark)', color: '#24242d' }] };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#17171d' };
 
 /* The page may only talk to Google Apps Script. Next.js needs its inline start-up scripts. */
 const csp = [
@@ -23,8 +24,8 @@ const csp = [
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${figtree.variable} ${gabarito.variable}`}>
-      <head>{process.env.NODE_ENV === 'production' && <meta httpEquiv="Content-Security-Policy" content={csp} />}</head>
+    <html lang="en" suppressHydrationWarning className={`${figtree.variable} ${gabarito.variable}`}>
+      <head>{process.env.NODE_ENV === 'production' && <meta httpEquiv="Content-Security-Policy" content={csp} />}<script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
       <body>{children}</body>
     </html>
   );

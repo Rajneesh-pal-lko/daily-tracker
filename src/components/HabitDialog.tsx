@@ -1,18 +1,22 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { GREY, IDEAS, KIND_LABELS, MAX_COLORS, SWATCHES, plural } from '@/lib/constants';
+import { duePerDay, type Goal } from '@/lib/plan';
 import type { Habit, KeyColor, Kind } from '@/lib/types';
-import { tracker } from '@/lib/use-tracker';
+import { changePlan, tracker } from '@/lib/use-tracker';
 import type { Notify } from './App';
+import { Chip } from './ui';
 
 /* The sheet stores the colour key as "Done = #6FAF8B = done | …", so those two signs cannot be in a label. */
 const clean = (s: string) => s.replace(/[|=]/g, '/').trim();
 
 type Row = KeyColor & { row: number };
 
-export function HabitDialog({ habit, isNew, onClose, notify }: { habit: Habit; isNew: boolean; onClose: () => void; notify: Notify }) {
+export function HabitDialog({ habit, isNew, goals, onClose, notify }: { habit: Habit; isNew: boolean; goals: Goal[]; onClose: () => void; notify: Notify }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(habit);
   const [colors, setColors] = useState<Row[]>(() => habit.key.map((k, row) => ({ ...k, was: isNew ? undefined : k.label, row })));
+  const before = goals.filter(g => g.habits.includes(habit.id)).map(g => g.id);
+  const [waters, setWaters] = useState(before);
   const [error, setError] = useState('');
 
   useEffect(() => { const d = ref.current; d?.showModal(); return () => d?.close(); }, []);
@@ -21,6 +25,8 @@ export function HabitDialog({ habit, isNew, onClose, notify }: { habit: Habit; i
   const color = (row: number, part: Partial<KeyColor>) => setColors(cs => cs.map(c => (c.row === row ? { ...c, ...part } : c)));
   const addColor = () => setColors(cs => [...cs, { row: Math.max(...cs.map(c => c.row)) + 1, label: '', color: SWATCHES.find(s => !cs.some(c => c.color === s)) ?? GREY, kind: 'rest' }]);
 
+  const often = draft.monthly ? 'month' : draft.goal === 7 ? 'day' : 'week';
+
   function submit(e: FormEvent) {
     e.preventDefault();
     const key: KeyColor[] = colors.map(c => ({ label: clean(c.label), color: c.color.toUpperCase(), kind: c.kind, was: c.was }));
@@ -28,7 +34,16 @@ export function HabitDialog({ habit, isNew, onClose, notify }: { habit: Habit; i
     if (!draft.name.trim()) return setError('Give the habit a name.');
     if (labels.includes('')) return setError('Give every colour a meaning, or remove it.');
     if (new Set(labels).size < labels.length) return setError('Two colours have the same meaning. Make them different.');
-    tracker.change({ t: 'habit', habit: { ...draft, name: draft.name.trim(), why: draft.why.trim(), reward: draft.reward.trim(), key } }, 50);
+    const { monthly, ...rest } = draft;
+    /* The sheet only knows days per week, so a monthly habit gets the nearest number there. */
+    const goal = monthly ? Math.max(1, Math.min(6, Math.round(duePerDay(draft, draft.start) * 7))) : draft.goal;
+    tracker.change({ t: 'habit', habit: { ...rest, goal, name: draft.name.trim(), why: draft.why.trim(), reward: draft.reward.trim(), key } }, 50);
+    if (monthly !== habit.monthly || waters.join() !== before.join()) changePlan(p => {
+      const months = { ...p.monthly };
+      if (monthly) months[draft.id] = monthly; else delete months[draft.id];
+      const others = (g: Goal) => g.habits.filter(id => id !== draft.id);
+      return { monthly: months, goals: p.goals.map(g => ({ ...g, habits: waters.includes(g.id) ? [...others(g), draft.id] : others(g) })) };
+    });
     onClose();
   }
 
@@ -43,7 +58,15 @@ export function HabitDialog({ habit, isNew, onClose, notify }: { habit: Habit; i
       <form className="stack" onSubmit={submit}>
         <h2 id="habit-title">{isNew ? 'Add a habit' : 'Edit habit'}</h2>
         <div><label htmlFor="name">Track my</label><input id="name" maxLength={60} value={draft.name} onChange={e => field({ name: e.target.value })} placeholder="Gym" list="ideas" /><datalist id="ideas">{IDEAS.flatMap(g => g.ideas).map(i => <option key={i} value={i} />)}</datalist></div>
-        <div><label htmlFor="goal">Goal</label><select id="goal" value={draft.goal} onChange={e => field({ goal: Number(e.target.value) })}>{[7, 6, 5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n === 7 ? 'Every day' : `${plural(n, 'day')} a week`}</option>)}</select></div>
+        <div><h3>How often</h3>
+          <div className="chips" role="group" aria-label="How often">
+            <Chip pressed={often === 'day'} onClick={() => field({ goal: 7, monthly: undefined })}>Daily</Chip>
+            <Chip pressed={often === 'week'} onClick={() => field({ goal: 3, monthly: undefined })}>Weekly</Chip>
+            <Chip pressed={often === 'month'} onClick={() => field({ goal: 1, monthly: 4 })}>Monthly</Chip>
+          </div>
+          {often === 'week' && <select aria-label="Days a week" value={draft.goal} onChange={e => field({ goal: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{plural(n, 'day')} a week</option>)}</select>}
+          {often === 'month' && <select aria-label="Days a month" value={draft.monthly} onChange={e => field({ monthly: Number(e.target.value) })}>{Array.from({ length: 20 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{plural(n, 'day')} a month</option>)}</select>}</div>
+        {goals.length > 0 && <div><h3>Goals it waters</h3><div className="chips" role="group" aria-label="Goals it waters">{goals.map(g => <Chip key={g.id} pressed={waters.includes(g.id)} onClick={() => setWaters(w => (w.includes(g.id) ? w.filter(x => x !== g.id) : [...w, g.id]))}>{g.name}</Chip>)}</div></div>}
         <div>
           <h3>Colour key</h3>
           <p className="soft">One tap on Today uses the first colour. Done fills the square, half fills half of it.</p>

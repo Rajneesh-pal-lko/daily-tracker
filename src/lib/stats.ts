@@ -1,6 +1,7 @@
 import type { Habit, KeyColor, Kind, TrackerData } from './types';
 import { GREY } from './constants';
-import { addDays, monday, parse } from './dates';
+import { addDays, addMonths, monday, monthDays, parse } from './dates';
+import { duePerDay, isDaily } from './plan';
 
 type Log = TrackerData['log'];
 
@@ -30,23 +31,24 @@ export function rate(h: Habit, log: Log, from: string, to: string, now: string):
   let start = from < first ? first : from;
   let end = to > now ? now : to;
   if (end === now && !kindOf(h, log, now)) end = addDays(now, -1);
-  let days = 0, score = 0;
+  let days = 0, due = 0, score = 0;
   for (; start <= end; start = addDays(start, 1)) {
     const k = kindOf(h, log, start);
     if (k === 'rest') continue;
     days++;
+    due += duePerDay(h, start);
     score += k === 'done' ? 1 : k === 'partly' ? 0.5 : 0;
   }
-  return days ? Math.min(1, score / ((days * h.goal) / 7)) : null;
+  return days ? Math.min(1, score / due) : null;
 }
 
-export interface Streak { run: number; best: number; unit: 'day' | 'week'; badges: number[] }
+export interface Streak { run: number; best: number; unit: 'day' | 'week' | 'month'; badges: number[] }
 
 /** A daily streak survives one missed day if the one before it was at least this many days earlier. */
 const FORGIVE_EVERY = 7;
 
 /**
- * A daily goal has a streak in days. A smaller goal has a streak in weeks that reached it.
+ * A daily habit has a streak in days. Any other has a streak in weeks or months that reached its number.
  * Rest days never break a streak, one missed day a week is forgiven (but not counted),
  * and today or this week does not break it while still open.
  */
@@ -54,7 +56,7 @@ export function streak(h: Habit, log: Log, now: string): Streak {
   const first = firstDay(h, log, now);
   let run = 0, best = 0;
 
-  if (h.goal === 7) {
+  if (isDaily(h)) {
     let sinceMiss = FORGIVE_EVERY;
     for (let d = first; d <= now; d = addDays(d, 1)) {
       const k = kindOf(h, log, d);
@@ -67,6 +69,16 @@ export function streak(h: Habit, log: Log, now: string): Streak {
     return { run, best, unit: 'day', badges: [7, 21, 30, 66, 100, 365] };
   }
 
+  if (h.monthly) {
+    for (let m = first.slice(0, 7); m <= now.slice(0, 7); m = addMonths(m, 1)) {
+      const { done, rest } = count(h, log, monthDays(m)), open = monthDays(m).length - rest;
+      if (!open) continue;
+      if (done >= Math.min(h.monthly, open)) best = Math.max(best, ++run);
+      else if (m < now.slice(0, 7)) run = 0;
+    }
+    return { run, best, unit: 'month', badges: [1, 2, 3, 6, 9, 12] };
+  }
+
   for (let w = monday(first); w <= now; w = addDays(w, 7)) {
     const { done, rest } = week(h, log, w);
     if (rest === 7) continue;
@@ -76,16 +88,22 @@ export function streak(h: Habit, log: Log, now: string): Streak {
   return { run, best, unit: 'week', badges: [2, 4, 8, 12, 26, 52] };
 }
 
-/** Days done or partly done, and rest days, in the week of a date. */
-export function week(h: Habit, log: Log, date: string) {
-  const start = monday(date);
+/** Days done or partly done, and rest days, among some dates. */
+function count(h: Habit, log: Log, dates: string[]) {
   let done = 0, rest = 0;
-  for (let i = 0; i < 7; i++) {
-    const k = kindOf(h, log, addDays(start, i));
+  for (const d of dates) {
+    const k = kindOf(h, log, d);
     if (isGood(k)) done++;
     if (k === 'rest') rest++;
   }
   return { done, rest };
+}
+export const week = (h: Habit, log: Log, date: string) => count(h, log, Array.from({ length: 7 }, (_, i) => addDays(monday(date), i)));
+
+/** For a habit that is not daily: "2 of 3 this week". Empty for a daily one. */
+export function soFar(h: Habit, log: Log, date: string): string {
+  if (isDaily(h)) return '';
+  return h.monthly ? `${count(h, log, monthDays(date.slice(0, 7))).done} of ${h.monthly} this month` : `${week(h, log, date).done} of ${h.goal} this week`;
 }
 
 /**
@@ -97,7 +115,7 @@ export function dayShare(habits: Habit[], log: Log, date: string): number | null
   for (const h of habits) {
     const k = kindOf(h, log, date);
     if (k) marked = true;
-    if (k === 'rest' || (!k && (h.goal < 7 || date < h.start))) continue;
+    if (k === 'rest' || (!k && (!isDaily(h) || date < h.start))) continue;
     count++;
     score += k === 'done' ? 1 : k === 'partly' ? 0.5 : 0;
   }

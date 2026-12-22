@@ -48,8 +48,8 @@ export function Arrows({ what, onPrev, onNext, atEnd }: { what: string; onPrev: 
 }
 
 /** Every screen: a coloured field with a big title, then its content. */
-export function Screen({ title, text, controls, band, children }: {
-  title: ReactNode; text?: ReactNode; controls?: ReactNode; band?: ReactNode; children?: ReactNode;
+export function Screen({ title, text, controls, band, below, children }: {
+  title: ReactNode; text?: ReactNode; controls?: ReactNode; band?: ReactNode; /** Full width, right under the field. */ below?: ReactNode; children?: ReactNode;
 }) {
   return (
     <>
@@ -57,6 +57,7 @@ export function Screen({ title, text, controls, band, children }: {
         <div className="hero"><div><h1>{title}</h1>{text && <p>{text}</p>}</div>{controls}</div>
         {band}
       </div></div>
+      {below}
       <main className="wrap">{children}</main>
     </>
   );

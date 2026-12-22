@@ -1,5 +1,7 @@
 import { DEFAULT_KEY, MOODS } from './constants';
 import { addDays, parse, today } from './dates';
+import { applyOp } from './ops';
+import { planOp, type Goal, type Plan, type Plant } from './plan';
 import type { Day, Habit, KeyColor, TrackerData } from './types';
 
 const DAYS = 355;
@@ -31,7 +33,7 @@ export function sampleData(now = today()): TrackerData {
     make('s3', 'Read 10 pages', 7, 0.74, 'Finish 12 books this year', 'A new bookshelf'),
     make('s4', 'Sleep by 11 pm', 7, 0.55),
     make('s5', 'No sugar', 6, 0.7, '', 'Dinner out'),
-    make('s6', 'Side project', 4, 0.5),
+    make('s6', 'Side project', 2, 0.3),
   ];
 
   const log: TrackerData['log'] = {};
@@ -51,5 +53,14 @@ export function sampleData(now = today()): TrackerData {
     }
     log[date] = day;
   }
-  return { habits: rows.map(r => r.habit), log, url: '' };
+  const goal = (id: string, name: string, plant: Plant, from: number, days: number, habits: string[], steps: Goal['steps'] = [], reward = ''): Goal =>
+    ({ id, name, plant, reward, start: addDays(now, -from), end: addDays(now, days - from - 1), habits, steps });
+  const plan: Plan = { monthly: { s6: 8 }, goals: [
+    goal('g1', 'Read 12 books', 'mango', 330, 366, ['s3'], [{ text: 'Get a library card', done: addDays(now, -320) }], 'A new bookshelf'),
+    goal('g2', 'Run 10 km', 'pine', 60, 120, ['s1', 's4'], [{ text: 'Buy running shoes', done: addDays(now, -50) }, { text: 'Sign up for a race' }], 'A weekend trip'),
+    goal('g3', 'Launch my website', 'sunflower', 40, 60, ['s6'], [{ text: 'Choose a name', done: addDays(now, -30) }, { text: 'Show it to three friends' }]),
+    goal('g4', 'Healthy skin', 'blossom', 6, 66, ['s2', 's5']),
+  ] };
+  const data = { habits: rows.map(r => r.habit), log, url: '' };
+  return applyOp(data, planOp(plan));
 }

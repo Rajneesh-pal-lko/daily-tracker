@@ -14,6 +14,8 @@ export interface Habit {
   name: string;
   /** Days per week, 1 to 7. */
   goal: number;
+  /** Days per month, for a habit that is not counted per week. Kept in the plan, not with the habit. */
+  monthly?: number;
   key: KeyColor[];
   why: string;
   reward: string;

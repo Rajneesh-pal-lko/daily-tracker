@@ -1,43 +1,25 @@
 import { useMemo, useState } from 'react';
 import qrcode from 'qrcode-generator';
-import { plural } from '@/lib/constants';
 import { connectLink, reminderLink } from '@/lib/share';
-import type { Habit, TrackerData } from '@/lib/types';
+import { THEMES, savedTheme, setTheme } from '@/lib/theme';
+import type { TrackerData } from '@/lib/types';
 import { tracker } from '@/lib/use-tracker';
-import { Screen, paint } from './ui';
+import { Screen } from './ui';
 
-export function Settings({ data, now, live, onAdd, onEdit, onLeave }: {
-  data: TrackerData; now: string; live: boolean; onAdd: () => void; onEdit: (h: Habit) => void; onLeave: () => void;
+export function Settings({ data, now, live, onLeave }: {
+  data: TrackerData; now: string; live: boolean; onLeave: () => void;
 }) {
   const [time, setTime] = useState('21:00');
-  const active = data.habits.filter(h => !h.archived), archived = data.habits.filter(h => h.archived);
-
-  function move(i: number, by: number) {
-    const ids = active.map(h => h.id), a = ids[i], b = ids[i + by];
-    if (!a || !b) return;
-    ids[i] = b; ids[i + by] = a;
-    tracker.change({ t: 'order', ids: [...ids, ...archived.map(h => h.id)] });
-  }
+  const [theme, pick] = useState(savedTheme);
 
   return (
-    <Screen title="Settings" text="Your habits, reminder and connection.">
+    <Screen title="Settings" text="Theme, reminder and connection.">
       <div className="cols even">
-        <section className="card" aria-label="Active habits">
-          <div className="head"><h2>Habits</h2><button type="button" className="btn" onClick={onAdd}>Add a habit</button></div>
-          {active.map((h, i) => (
-            <div className="line" key={h.id}>
-              <div className="named" style={paint(h.key[0]?.color)}><h3>{h.name}</h3><span className="soft">{h.goal === 7 ? 'Every day' : `${plural(h.goal, 'day')} a week`}</span></div>
-              <div className="chips nowrap">
-                <button type="button" className="btn alt" aria-label={`Move ${h.name} up`} disabled={!i} onClick={() => move(i, -1)}>↑</button>
-                <button type="button" className="btn alt" aria-label={`Move ${h.name} down`} disabled={i === active.length - 1} onClick={() => move(i, 1)}>↓</button>
-                <button type="button" className="btn alt" aria-label={`Edit ${h.name}`} onClick={() => onEdit(h)}>Edit</button>
-              </div>
-            </div>
-          ))}
-          {!active.length && <p>No active habits.</p>}
-          {archived.length > 0 && <><h2 className="later">Archived</h2><p className="soft">Hidden from your day. Their history is kept.</p>
-            {archived.map(h => <div className="line" key={h.id}><h3>{h.name}</h3><button type="button" className="btn alt" onClick={() => tracker.change({ t: 'habit', habit: { ...h, archived: false } }, 50)}>Restore</button></div>)}</>}
-        </section>
+        <section className="card"><h2>Theme</h2><p className="soft">Saved on this device, so your phone can have a different one.</p>
+          <div className="themes" role="group" aria-label="Theme">{THEMES.map(t => (
+            <button type="button" key={t.id} aria-pressed={t.id === theme} onClick={() => { setTheme(t.id); pick(t.id); }}>
+              <span className="swatch" data-theme={t.id} aria-hidden="true"><i /><i><i /><i /><i /></i></span><b>{t.name}</b><span className="soft">{t.about}</span>
+            </button>))}</div></section>
         <div className="stack">
           <section className="card stack"><div><h2>Daily reminder</h2><p className="soft">Adds a repeating event to your Google Calendar, which then reminds you on your phone. Choose a time when you are always free.</p></div>
             <div className="chips"><input type="time" aria-label="Reminder time" value={time} onChange={e => setTime(e.target.value || '21:00')} /><a className="btn" href={reminderLink(now, time, location.href)} target="_blank" rel="noopener">Add to calendar</a></div></section>

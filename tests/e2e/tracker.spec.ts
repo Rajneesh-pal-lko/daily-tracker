@@ -54,7 +54,7 @@ test('a year of habits: connect, mark, edit, lose the connection, read back', as
   expect(sheet.log()).toHaveLength(2);
   expect(sheet.log()[0]![4]).toBe('Partly');
 
-  await settings(page);
+  await tab(page, 'Habits');
   await page.getByRole('button', { name: 'Edit Gym' }).click();
   await page.getByLabel('Meaning 1').fill('Partly');
   await page.getByRole('button', { name: 'Save habit' }).click();
@@ -118,7 +118,7 @@ test('sample data: every screen works and nothing is wider than the page', async
   page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
   await page.goto('./');
   await page.getByRole('button', { name: 'Try it with sample data' }).click();
-  for (const name of ['Today', 'Month', 'Year', 'Progress', 'Journal']) {
+  for (const name of ['Today', 'Habits', 'Month', 'Year', 'Progress', 'Journal']) {
     await tab(page, name);
     await expect(page.getByRole('navigation').getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -154,6 +154,61 @@ test('month: each tap on a square moves to the next colour, and undo takes it ba
   await square.click();
   await saved(page);
   expect(sheet.log()[0]![3]).toBe('Done');
+});
+
+test('goals: planted, watered by a habit and a task, kept in the sheet', async ({ page, context }) => {
+  const sheet = fakeSheet();
+  await open(context, sheet);
+  await connect(page, sheet.key());
+  await page.getByRole('button', { name: 'Gym', exact: true }).click();
+  await page.getByRole('button', { name: 'Start with 1 habit' }).click();
+  await tab(page, 'Habits');
+  await page.getByRole('button', { name: 'Run 10 km' }).click();
+  await page.getByRole('button', { name: 'Plant it' }).click();
+  await expect(page.getByText('Choose at least one habit')).toBeVisible();
+  await page.getByRole('group', { name: 'Habits that water it' }).getByRole('button', { name: 'Gym' }).click();
+  await page.getByRole('button', { name: 'Add a task' }).click();
+  await page.getByRole('textbox', { name: 'Task 1' }).fill('Buy shoes');
+  await page.getByRole('group', { name: 'How long' }).getByRole('button', { name: '30 days' }).click();
+  await page.getByRole('button', { name: 'Plant it' }).click();
+  const card = page.getByRole('article', { name: 'Run 10 km' });
+  await expect(card).toContainText('0 of 29 waterings');
+
+  await tab(page, 'Today');
+  await tap(page, 'Gym');
+  await expect(page.getByText('Watered: Run 10 km, 3% grown')).toBeVisible();
+  await tab(page, 'Habits');
+  await card.getByLabel('Buy shoes').check();
+  await expect(card).toContainText('4 of 29 waterings');
+
+  await page.getByRole('button', { name: 'Edit Gym' }).click();
+  await page.getByRole('group', { name: 'How often' }).getByRole('button', { name: 'Monthly' }).click();
+  await page.getByLabel('Days a month').selectOption('10');
+  await page.getByRole('button', { name: 'Save habit' }).click();
+  await expect(page.getByText('1 of 10 this month')).toBeVisible();
+  await saved(page);
+
+  await page.evaluate(() => localStorage.removeItem('dailytracker.data'));
+  await page.reload();
+  await expect(card).toContainText('4 of');
+  await expect(page.getByText('1 of 10 this month')).toBeVisible();
+  await tab(page, 'Journal');
+  await expect(page.getByText('No notes yet.')).toBeVisible();
+});
+
+test('themes: each one works, and the choice is there before the page is drawn', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Try it with sample data' }).click();
+  await settings(page);
+  const colors = new Set<string>();
+  for (const name of ['Sunshine', 'Midnight', 'Lagoon', 'Blossom', 'Forest', 'Paper']) {
+    await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name }).click();
+    colors.add(await page.evaluate(() => getComputedStyle(document.querySelector('.band')!).backgroundColor));
+  }
+  expect(colors.size).toBe(6);
+  await page.reload();
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('paper');
+  await expect(page.getByRole('heading', { name: 'One square a day.' })).toBeVisible();
 });
 
 test('a second device connects from the code of the first, and the key leaves the address', async ({ page, context }) => {

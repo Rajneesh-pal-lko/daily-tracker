@@ -17,10 +17,12 @@ A daily habit tracker and journal. Mark each habit, colour your year square by s
 
 | Path | What it is |
 |---|---|
-| `src/components/` | One file per screen: Today, Month, Year, Progress, Journal, Settings |
+| `src/components/` | One file per screen: Today, Habits, Month, Year, Progress, Journal, Settings |
 | `src/lib/tracker.ts` | Keeps the screen and the saved data in step: instant changes, a waiting list, retries |
 | `src/lib/stats.ts` | Streaks, goal percentages and patterns |
 | `src/lib/palette.ts` | Gives each habit its own marker colour |
+| `src/lib/plan.ts`, `growth.ts` | Goals, monthly habits, and how far each goal's plant has grown |
+| `src/lib/theme.ts` | The themes. Their colours are at the top of `src/app/globals.css` |
 | `src/lib/share.ts` | The link behind the "Use it on your phone" code, and the calendar reminder |
 | `src/lib/storage/` | Where the data lives. `types.ts` is the interface and `sheet.ts` is the Google Sheets version |
 | `apps-script/Code.gs` | The script you paste into your Google Sheet |
@@ -35,6 +37,8 @@ Screens only use the `TrackerStorage` interface. To add another home for the dat
 - One tap on Today marks a habit with the first colour of its key. The other colours are behind the three dots.
 - A daily streak forgives one missed day a week. The missed day is not counted, and a second miss within the week starts the streak again.
 - A habit with a smaller goal, such as 3 days a week, has a streak in weeks that reached the goal.
+- A goal is a plant. Each day a linked habit is done waters it once (half for partly), and a finished one-time task waters it three times. It is fully grown when it has six sevenths of the waterings its habits plan until the finish date, so one day off a week is fine. It gets thirsty after some dry days, but never dies or shrinks.
+- Goals and monthly habits are saved as text in the Note of 2000-01-01 in the Log tab, so an older `Code.gs` keeps them too. Leave that row alone.
 - Rest days never count against you.
 
 ## Connect your Google Sheet

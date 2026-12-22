@@ -1,11 +1,16 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { newHabit } from '@/lib/constants';
+import { newHabit, newId } from '@/lib/constants';
+import { addDays } from '@/lib/dates';
+import { PLANTS, viewOf, type Goal } from '@/lib/plan';
 import { withMarkers } from '@/lib/palette';
+import { colorBrowserBar } from '@/lib/theme';
 import type { Habit, KeyColor } from '@/lib/types';
 import { tracker, useHash, useToday, useTracker } from '@/lib/use-tracker';
 import { Connect } from './Connect';
+import { GoalDialog } from './GoalDialog';
 import { HabitDialog } from './HabitDialog';
+import { Habits } from './Habits';
 import { Journal } from './Journal';
 import { Month } from './Month';
 import { Progress } from './Progress';
@@ -17,6 +22,7 @@ import { Year } from './Year';
 
 const TABS = [
   { id: 'today', name: 'Today', icon: 'M5 5h14v14H5zM8.5 12l2.5 2.5 4.5-5' },
+  { id: 'habits', name: 'Habits', icon: 'M12 21v-9M12 14c0-5-3-7-8-7 0 5 3 7 8 7zM12 12c0-5 3-8 8-8 0 5-3 8-8 8z' },
   { id: 'month', name: 'Month', icon: 'M4 6h16v14H4zM4 11h16M8 3v4M16 3v4' },
   { id: 'year', name: 'Year', icon: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z' },
   { id: 'progress', name: 'Progress', icon: 'M5 20v-6M12 20V9M19 20V4' },
@@ -38,6 +44,7 @@ export function App() {
   /* null means "today", so the page moves on by itself after midnight. */
   const [picked, setPicked] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ habit: Habit; isNew: boolean } | null>(null);
+  const [planting, setPlanting] = useState<{ goal: Goal; isNew: boolean } | null>(null);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -47,6 +54,7 @@ export function App() {
     timer.current = setTimeout(() => setToast(null), 5000);
   }, []);
 
+  useEffect(colorBrowserBar, []);
   useEffect(() => {
     if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator)
       navigator.serviceWorker.register(`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/sw.js`).catch(() => {});
@@ -54,7 +62,7 @@ export function App() {
 
   /* A connect link holds the private key, so it leaves the address bar as soon as it has been read. */
   const { mode, loaded } = state;
-  const data = useMemo(() => ({ ...state.data, habits: withMarkers(state.data.habits) }), [state.data]);
+  const data = useMemo(() => { const view = viewOf(state.data); return { ...view, habits: withMarkers(view.habits) }; }, [state.data]);
   useEffect(() => {
     if (mode !== 'boot' && location.hash.startsWith('#connect=')) history.replaceState(null, '', location.pathname);
   }, [mode]);
@@ -64,6 +72,7 @@ export function App() {
   const openDay = (d: string) => { pickDay(d); go('today'); };
   const add = () => { const h = newHabit(); setEditing({ habit: withMarkers([...data.habits, h]).at(-1)!, isNew: true }); };
   const edit = (habit: Habit) => setEditing({ habit, isNew: false });
+  const plant = (name = '') => setPlanting({ isNew: true, goal: { id: newId(), name, plant: PLANTS[data.plan.goals.length % PLANTS.length]!, reward: '', start: now, end: addDays(now, 65), habits: [], steps: [] } });
   const leave = () => { if (tracker.disconnect()) go('today'); else notify('Some changes are not in your sheet yet. Wait until they are saved.'); };
 
   const ready = (mode === 'live' || mode === 'sample') && loaded;
@@ -77,12 +86,13 @@ export function App() {
         <div className="chips"><button type="button" className="btn" onClick={() => tracker.retry()}>Try again</button><button type="button" className="btn alt" onClick={leave}>Connect again</button></div></div>}
     </Screen>
   );
-  else if (tab === 'today') screen = <Today {...props} date={picked ?? now} onDate={pickDay} onAdd={add} onManage={() => go('settings')} />;
+  else if (tab === 'today') screen = <Today {...props} date={picked ?? now} onDate={pickDay} onAdd={add} onManage={() => go('habits')} notify={notify} />;
+  else if (tab === 'habits') screen = <Habits {...props} onAdd={add} onEdit={edit} onAddGoal={plant} onEditGoal={goal => setPlanting({ goal, isNew: false })} />;
   else if (tab === 'month') screen = <Month {...props} onOpenDay={openDay} onAdd={add} notify={notify} />;
   else if (tab === 'year') screen = <Year {...props} onAdd={add} onEdit={edit} onOpenDay={openDay} notify={notify} />;
   else if (tab === 'progress') screen = <Progress {...props} />;
   else if (tab === 'journal') screen = <Journal data={data} onOpenDay={openDay} />;
-  else screen = <Settings {...props} live={mode === 'live'} onAdd={add} onEdit={edit} onLeave={leave} />;
+  else screen = <Settings {...props} live={mode === 'live'} onLeave={leave} />;
 
   return (
     <>
@@ -93,7 +103,8 @@ export function App() {
         {ready && <button type="button" className="gear" aria-label="Settings" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><Icon d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5" size={22} /><span>Settings</span></button>}
       </header>
       <div className="page">{screen}</div>
-      {editing && <HabitDialog key={editing.habit.id} {...editing} onClose={() => setEditing(null)} notify={notify} />}
+      {editing && <HabitDialog key={editing.habit.id} {...editing} goals={data.plan.goals} onClose={() => setEditing(null)} notify={notify} />}
+      {planting && <GoalDialog key={planting.goal.id} {...planting} habits={data.habits.filter(h => !h.archived)} onClose={() => setPlanting(null)} onAddHabit={() => { setPlanting(null); add(); }} notify={notify} />}
       {toast && <div id="toast" role="status"><span>{toast.text}</span>{toast.undo && <button type="button" onClick={() => { toast.undo?.(); setToast(null); }}>Undo</button>}</div>}
     </>
   );

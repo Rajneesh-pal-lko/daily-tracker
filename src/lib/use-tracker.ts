@@ -1,9 +1,13 @@
 'use client';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { today } from './dates';
+import { planOp, readPlan, type Plan } from './plan';
 import { Tracker } from './tracker';
 
 export const tracker = new Tracker();
+
+/** Changes goals or monthly habits, starting from the newest saved plan. */
+export const changePlan = (fn: (p: Plan) => Plan) => tracker.change(planOp(fn(readPlan(tracker.getState().data))), 50);
 
 export function useTracker() {
   const state = useSyncExternalStore(tracker.subscribe, tracker.getState, Tracker.bootState);
