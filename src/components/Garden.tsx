@@ -7,7 +7,7 @@ import { countsAsDone, mark } from '@/lib/stats';
 import type { Habit } from '@/lib/types';
 import type { Notify } from './App';
 import { PlantDialog } from './PlantDialog';
-import { Bed, Butterflies, Fireflies, LIGHTS, Lawn, ORDER, Plot, Sky, lightAt, type Light } from './Scene';
+import { Bed, Butterflies, Fireflies, LIGHTS, Lawn, MOST_BUTTERFLIES, ORDER, Plot, Sky, lightAt, type Light } from './Scene';
 import { Icon, Screen } from './ui';
 
 const BEDS = [
@@ -55,7 +55,7 @@ export function Garden({ data, now, onEditHabit, onEditGoal, onAddGoal, onAddHab
   }
 
   const text = !all.length ? 'Every habit and every goal grows here as a plant of its own.'
-    : <>{done ? `${plural(done, 'habit')} done today, so ${done === 1 ? 'a butterfly is' : `${done} butterflies are`} out. ${done === habits.length ? 'That is all of them: look for the rainbow.' : `Do all ${habits.length} for a rainbow.`}` : 'Do a habit today and its plant gets water.'}{thirsty.length > 0 && ` ${thirsty.length === 1 ? `${thirsty[0]!.name} looks` : `${thirsty.length} plants look`} thirsty.`}</>;
+    : <>{done ? `${plural(done, 'habit')} done today, so ${done === 1 ? 'a butterfly is' : done > MOST_BUTTERFLIES ? 'the butterflies are' : `${done} butterflies are`} out. ${done === habits.length ? 'That is all of them: look for the rainbow.' : `Do all ${habits.length} for a rainbow.`}` : 'Do a habit today and its plant gets water.'}{thirsty.length > 0 && ` ${thirsty.length === 1 ? `${thirsty[0]!.name} looks` : `${thirsty.length} plants look`} thirsty.`}</>;
 
   return (
     <Screen title="Your garden" text={text}

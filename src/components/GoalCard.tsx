@@ -29,7 +29,7 @@ export function GoalCard({ goal, data, now, onEdit }: { goal: Goal; data: View; 
         <div>
           <p className="soft">{when(goal, now)}{goal.repeat && goal.period !== 'own' && <>, {EVERY[goal.period]}</>}</p>
           <p><b className="big">{percent(g.grown)}</b> {goal.repeat ? 'done' : 'grown'}</p>
-          <p className="soft">{water} of {plural(g.total, 'watering')}</p>
+          <p className="soft">{water} of {plural(g.total, linked.length ? 'watering' : 'task')}</p>
           <p className="standing">{standing(round, g, now)}{g.thirsty && now <= round.end && ` ${g.dry === null ? 'It is waiting for its first water.' : `It is thirsty: last watered ${plural(g.dry, 'day')} ago.`}`}</p>
         </div>
       </div>

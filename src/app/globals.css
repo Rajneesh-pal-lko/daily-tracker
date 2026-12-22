@@ -247,7 +247,7 @@ p svg { vertical-align: -4px; }
 .themes [aria-pressed=true] .swatch { outline: 4px solid var(--blue); outline-offset: 3px; }
 
 /* The garden: a park in four rows, with the great trees at the back and the flowers in front */
-.park { --sky1: #63bdf2; --sky2: #dff3ff; --orb: #ffd93b; --peak1: #9cc5e3; --peak2: #86bfae; --woods: #5fa584; --tint: transparent; position: relative; overflow: hidden; background: linear-gradient(var(--sky1), var(--sky2) 420px); isolation: isolate; }
+.park { --sky1: #63bdf2; --sky2: #dff3ff; --orb: #ffd93b; --peak1: #9cc5e3; --peak2: #86bfae; --woods: #5fa584; --tint: transparent; position: relative; overflow: clip; background: linear-gradient(var(--sky1), var(--sky2) 420px); isolation: isolate; }
 .park[data-light=morning] { --sky1: #8fcdf0; --sky2: #ffeccf; --orb: #fff0a8; --peak1: #c3c7e6; --peak2: #9cc7bf; --woods: #7fb395; --tint: linear-gradient(#ffd9a033, #ffeec414 60%); }
 .park[data-light=sunset] { --sky1: #6a63b8; --sky2: #ffb27a; --orb: #ff9d5c; --peak1: #a883b8; --peak2: #8a78a6; --woods: #5b6b84; --tint: linear-gradient(#ffc9a8, #f3c4c4 45%, #dcbcd6); }
 .park[data-light=night] { --sky1: #0b1233; --sky2: #33458c; --orb: #f6f1d6; --peak1: #33457f; --peak2: #29406b; --woods: #1f3a55; --tint: linear-gradient(#7384cf, #7585c6); }
@@ -272,7 +272,8 @@ p svg { vertical-align: -4px; }
 .bed.giant h2 { position: absolute; top: 24px; left: clamp(8px, 3vw, 44px); }
 .bed h2 span { font: 500 14px var(--font-body), sans-serif; opacity: .9; margin-left: 4px; }
 .plots { position: relative; display: flex; flex-wrap: wrap; justify-content: space-evenly; align-items: flex-end; gap: 10px clamp(2px, 1.4vw, 26px); }
-.lawn { position: absolute; inset: auto 0 -900px; height: calc(900px + var(--rise)); background: var(--grass); --rise: 104px; margin-top: 40px; }
+/* Each lawn goes on far below, so it is also there behind every row of the next bed. */
+.lawn { position: absolute; inset: auto 0 -8000px; height: calc(8000px + var(--rise)); background: var(--grass); --rise: 104px; margin-top: 40px; }
 .edge { position: absolute; bottom: calc(100% - 1px); left: 0; width: 100%; height: 44px; fill: var(--grass); }
 .turf { position: absolute; inset: 0; }
 .l0 { --grass: #9fd67f; } .l1 { --grass: #86c96f; } .l2 { --grass: #70bb62; } .l3 { --grass: #5cab58; }
@@ -461,7 +462,7 @@ dialog::backdrop { background: rgb(20 20 25 / .7); }
   .bars div:not(.top) b { visibility: hidden; }
   .pair { grid-template-columns: minmax(0, 1fr); }
   .hero:has(.plant-btn) { flex-direction: column; align-items: flex-start; }
-  .plot { --w: 116px; } .plot.bush { --w: 146px; } .plot.tree { --w: 150px; } .plot.giant { --w: 226px; }
+  .plot { --w: 116px; left: calc(var(--dx) * .2); } .plot.bush { --w: 146px; } .plot.tree { --w: 150px; } .plot.giant { --w: 226px; }
   .bed.giant { --tree: 234px; min-height: 400px; } .bed.giant:has(.plot:nth-child(2)) { --tree: 184px; min-height: 350px; } .bed.giant .plot:not(:only-child) { --w: 178px; } .sky { height: 360px; } .cottage { width: 104px; top: -64px; right: 2%; } .bench { width: 100px; } .pond { width: 220px; right: 6%; }
   .film { bottom: calc(84px + env(safe-area-inset-bottom)); }
   .views { gap: 12px; margin-top: 16px; }

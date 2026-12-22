@@ -235,6 +235,7 @@ test('garden: habits and goals grow in one place, can be watered there, and go b
   await tab(page, 'Garden');
   const plants = page.locator('.plot'), show = page.getByRole('group', { name: 'Show in the garden' });
   await expect(plants).toHaveCount(11);
+  await expect(page.getByRole('slider')).toBeInViewport();
   await show.getByRole('button', { name: 'Goals' }).click();
   await expect(plants).toHaveCount(5);
   await show.getByRole('button', { name: 'Everything' }).click();

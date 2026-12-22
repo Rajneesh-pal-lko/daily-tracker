@@ -77,9 +77,10 @@ export function Decor({ i }: { i: number }) {
   return <svg className="decor fence" width="100%" height="46" aria-hidden="true"><defs><pattern id="fence" width="30" height="46" patternUnits="userSpaceOnUse"><path fill="#e9e2d2" d="M0 17h30v5H0zM0 32h30v5H0z" /><path fill="#fffaf0" d="M8 10l7-8 7 8v35H8z" /><path fill="#ded5c2" d="M17 5l5 5v35h-5z" /></pattern></defs><rect width="100%" height="46" fill="url(#fence)" /></svg>;
 }
 
+export const MOST_BUTTERFLIES = 8;
 /** Butterflies: one for each habit done that day. */
 export function Butterflies({ count }: { count: number }) {
-  return <div className="flying" aria-hidden="true">{Array.from({ length: Math.min(count, 8) }, (_, i) => (
+  return <div className="flying" aria-hidden="true">{Array.from({ length: Math.min(count, MOST_BUTTERFLIES) }, (_, i) => (
     <span key={i} className={`fly f${i}`}><svg viewBox="-12 -10 24 20" width="26" height="22" style={{ color: ['#ff8a3d', '#7c6cf0', '#ff6fa5', '#2ab7ca', '#ffd02e', '#5a8dee', '#ef5350', '#ffffff'][i] }}>
       <g className="wing"><path fill="currentColor" d="M0-1C-3-9-11-9-11-3-11 1-5 2 0 1zM0 1C-5 1-9 4-7 7-5 10-1 6 0 2z" /><path fill="#fff" opacity=".6" d={circle(-7, -4, 1.4)} /></g>
       <g className="wing right"><path fill="currentColor" d="M0-1C3-9 11-9 11-3 11 1 5 2 0 1zM0 1C5 1 9 4 7 7 5 10 1 6 0 2z" /><path fill="#fff" opacity=".6" d={circle(7, -4, 1.4)} /></g>

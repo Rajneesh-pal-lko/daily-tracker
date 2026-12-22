@@ -23,9 +23,12 @@ describe('growth', () => {
     expect(growth(goal(), [run], log, START).water).toBe(1);
     expect(growth(goal({ habits: ['x'] }), [run], log, START)).toMatchObject({ water: 0, total: 0, grown: 0 });
   });
-  it('gives a finished task a big watering, even with no habit', () => {
+  it('gives a finished task a big watering, or one on a goal for a week or with no habits', () => {
     const steps = [{ text: 'Buy shoes', done: START }, { text: 'Sign up' }];
-    expect(growth(goal({ habits: [], steps }), [run], {}, START)).toMatchObject({ water: 3, total: 6, grown: 0.5 });
+    expect(growth(goal({ steps }), [run], {}, START)).toMatchObject({ water: 3, total: 12 + 6 });
+    expect(growth(goal({ habits: [], steps }), [run], {}, START)).toMatchObject({ water: 1, total: 2, grown: 0.5 });
+    const week = goal({ period: 'week', end: addDays(START, 6), steps: [{ text: 'Buy shoes' }], habits: [] });
+    expect(standing(week, growth(week, [run], {}, START), START)).toBe('1 to go by Sunday.');
   });
   it('gets thirsty after some dry days, never shrinks, and never passes fully grown', () => {
     const long = goal({ end: addDays(START, 27) }), dry = growth(long, [run], did(['Done', 'Done']), addDays(START, 6));

@@ -36,8 +36,8 @@ export interface Growth {
  */
 export function growth(goal: Goal, habits: Habit[], log: TrackerData['log'], now: string): Growth {
   const linked = habits.filter(h => goal.habits.includes(h.id));
-  /* On a goal for one day everything counts once: each habit, and each task. */
-  const oneDay = goal.start === goal.end, ease = goal.end >= addDays(goal.start, 6) ? EASE : 1, perStep = oneDay ? 1 : STEP_WATER;
+  /* On a goal for one day everything counts once. Tasks count for more only next to many habit days. */
+  const oneDay = goal.start === goal.end, ease = goal.end >= addDays(goal.start, 6) ? EASE : 1, perStep = !linked.length || goal.end < addDays(goal.start, 7) ? 1 : STEP_WATER;
   let water = 0, due = 0, dueByNow = 0, last = '', span = 0;
   const totals: number[] = [];
 
