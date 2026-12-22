@@ -58,12 +58,13 @@ export function Today({ data, now, date, onDate, onAdd, onManage }: {
 /** Tap anywhere on the tile to colour it in. The other colours of the key open from the dots. */
 function Tile({ habit: h, data, now, date }: { habit: Habit; data: TrackerData; now: string; date: string }) {
   const [open, setOpen] = useState(false);
+  const [tapped, setTapped] = useState(false); // only a tap plays the colour flooding in, not opening the page
   const current = mark(h, data.log, date), main = h.key[0]!;
   const s = streak(h, data.log, now), done = week(h, data.log, date).done;
-  const set = (v: string) => tracker.change({ t: 'set', date, id: h.id, v });
+  const set = (v: string) => { setTapped(true); tracker.change({ t: 'set', date, id: h.id, v }); };
 
   return (
-    <article className={`tile${current ? ' on' : ''}${open ? ' open' : ''}`} aria-label={h.name} style={paint((current ?? main).color)}>
+    <article className={`tile${current ? ' on' : ''}${open ? ' open' : ''}${tapped ? ' tapped' : ''}`} aria-label={h.name} style={paint((current ?? main).color)}>
       <button type="button" className="tap" aria-pressed={!!current} onClick={() => set(current ? '' : main.label)}
         aria-label={current ? `${h.name}: ${current.label}. Clear` : `Mark ${h.name}: ${main.label}`} />
       <div className="tile-text">

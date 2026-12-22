@@ -103,6 +103,7 @@ details li + li, .points li + li { margin-top: 6px; }
 /* Habit tiles: tap one and its colour floods in */
 .nudge { display: flex; justify-content: space-between; align-items: center; gap: 0 16px; flex-wrap: wrap; border: 2px solid var(--line); border-radius: 16px; padding: 4px 18px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; margin-top: 14px; }
+.tiles:has(.open) { align-items: start; }
 .tile { position: relative; border-radius: 24px; background: var(--card); box-shadow: inset 0 0 0 3px var(--c); isolation: isolate; overflow: hidden; display: flex; flex-direction: column; }
 .tile .tap { position: absolute; inset: 0; border: 0; background: none; border-radius: 24px; }
 .tile .tap:focus-visible { outline-offset: -6px; }
@@ -131,7 +132,7 @@ details li + li, .points li + li { margin-top: 6px; }
 
 /* Month: habits down and days across, turned round on phones like the printed page */
 .scroll { overflow-x: auto; margin-top: 14px; }
-.matrix { display: grid; grid-template-columns: minmax(96px, 150px) repeat(var(--days), minmax(19px, 1fr)) 42px; gap: 4px; align-items: center; min-width: 860px; }
+.matrix { display: grid; grid-template-columns: minmax(96px, 150px) repeat(var(--days), minmax(14px, 1fr)) 42px; gap: clamp(3px, .3vw, 4px); align-items: center; min-width: 670px; }
 .matrix > .mark { border: 0; padding: 0; width: 100%; aspect-ratio: 1; }
 .matrix > .mark:disabled, .grid button:disabled, .calendar button:disabled { opacity: .45; }
 .matrix h3 { font-size: 15px; display: flex; align-items: center; gap: 8px; padding-right: 6px; }
@@ -282,8 +283,9 @@ dialog::backdrop { background: rgb(20 20 25 / .7); }
   dialog { padding: 20px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .flood { animation: flood .42s cubic-bezier(.2, .7, .3, 1); }
-  .check svg { animation: pop .34s .08s cubic-bezier(.3, 1.7, .5, 1) backwards; }
+  .tapped .tile-text { transition: color .1s .12s; }
+  .tapped .flood { animation: flood .42s cubic-bezier(.2, .7, .3, 1); }
+  .tapped .check svg { animation: pop .34s .08s cubic-bezier(.3, 1.7, .5, 1) backwards; }
   .tile { transition: transform .12s; }
   .tile:has(.tap:active) { transform: scale(.975); }
   @keyframes flood { from { clip-path: circle(0 at 85% 75%); } to { clip-path: circle(150% at 85% 75%); } }
