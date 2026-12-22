@@ -13,7 +13,7 @@
 [data-theme=lagoon] {
   color-scheme: light;
   --bg: #fff; --card: #eff5fb; --ink: #0d2340; --soft: #4b6180; --line: #cfdeec; --empty: #d9e5f0;
-  --field: #1769e0; --field-ink: #fff; --field-soft: #dce9fc; --field-box: #fff; --dark: #0d2340; --on-dark: #eef5ff; --pop: #7fe3f5; --on-pop: #0d2340; --blue: #1769e0;
+  --field: #1259c9; --field-ink: #fff; --field-soft: #e6f0ff; --field-box: #fff; --dark: #0d2340; --on-dark: #eef5ff; --pop: #7fe3f5; --on-pop: #0d2340; --blue: #1259c9;
   --sky: #b9ecf7; --sun: #ffd95a; --hill-far: #8fdcc0; --hill: #4fbf9b;
 }
 [data-theme=blossom] {
@@ -174,7 +174,7 @@ details li + li, .points li + li { margin-top: 6px; }
 .calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-block: 16px 12px; text-align: center; }
 .calendar > span { font-size: 13px; color: var(--soft); font-weight: 600; }
 .calendar button { position: relative; border: 0; padding: 0; aspect-ratio: 1; max-height: 72px; width: 100%; border-radius: 26%; background: var(--empty); font-weight: 700; }
-.calendar .deep { color: light-dark(#fff, #141419); }
+.calendar .deep { color: light-dark(#fff, #0c0c10); }
 .calendar button i { position: absolute; bottom: 14%; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: currentColor; }
 .shade { background: color-mix(in oklab, var(--blue) var(--share), var(--empty)) !important; }
 .now { box-shadow: 0 0 0 2px var(--card), 0 0 0 5px var(--ink); }

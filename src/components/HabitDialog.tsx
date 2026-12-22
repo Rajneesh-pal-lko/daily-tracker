@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { GREY, IDEAS, KIND_LABELS, MAX_COLORS, SWATCHES, plural } from '@/lib/constants';
 import { duePerDay, type Goal } from '@/lib/plan';
 import type { Habit, KeyColor, Kind } from '@/lib/types';
-import { changePlan, tracker } from '@/lib/use-tracker';
+import { editGoal, setMonthly, tracker } from '@/lib/use-tracker';
 import type { Notify } from './App';
 import { Chip } from './ui';
 
@@ -38,12 +38,11 @@ export function HabitDialog({ habit, isNew, goals, onClose, notify }: { habit: H
     /* The sheet only knows days per week, so a monthly habit gets the nearest number there. */
     const goal = monthly ? Math.max(1, Math.min(6, Math.round(duePerDay(draft, draft.start) * 7))) : draft.goal;
     tracker.change({ t: 'habit', habit: { ...rest, goal, name: draft.name.trim(), why: draft.why.trim(), reward: draft.reward.trim(), key } }, 50);
-    if (monthly !== habit.monthly || waters.join() !== before.join()) changePlan(p => {
-      const months = { ...p.monthly };
-      if (monthly) months[draft.id] = monthly; else delete months[draft.id];
-      const others = (g: Goal) => g.habits.filter(id => id !== draft.id);
-      return { monthly: months, goals: p.goals.map(g => ({ ...g, habits: waters.includes(g.id) ? [...others(g), draft.id] : others(g) })) };
-    });
+    if (monthly !== habit.monthly) setMonthly(draft.id, monthly);
+    for (const g of goals) {
+      const linked = waters.includes(g.id);
+      if (linked !== before.includes(g.id)) editGoal(g.id, x => ({ ...x, habits: [...x.habits.filter(id => id !== draft.id), ...(linked ? [draft.id] : [])] }));
+    }
     onClose();
   }
 

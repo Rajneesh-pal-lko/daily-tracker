@@ -3,7 +3,7 @@ import { newHabit } from '@/lib/constants';
 import { addDays } from '@/lib/dates';
 import { growth, standing } from '@/lib/growth';
 import { applyOp, emptyData } from '@/lib/ops';
-import { PLAN_DATE, planOp, readPlan, viewOf, type Goal, type Plan } from '@/lib/plan';
+import { OLD_PLAN_DATE, goalOp, monthlyOp, readPlan, removeGoalOp, viewOf, type Goal } from '@/lib/plan';
 import type { TrackerData } from '@/lib/types';
 import { fakeSheet } from '../support/fake-sheet';
 
@@ -52,26 +52,46 @@ describe('a forgiving plan', () => {
 });
 
 describe('plan', () => {
-  const plan: Plan = { goals: [goal({ steps: [{ text: '=1+1 {"x"}', done: START }] })], monthly: { r: 4 } };
-
-  it('comes back unchanged from the sheet, with the script as it is', () => {
+  const steps = [{ text: '=1+1 {"x"}', done: START }], second = goal({ id: 'g2', name: 'Read' });
+  const connect = () => {
     const s = fakeSheet();
     const send = (fn: string, ops?: unknown) => JSON.parse(s.post(JSON.stringify({ key: s.key(), fn, ops })));
-    send('applyOps', [{ t: 'habit', habit: run }, { t: 'set', date: START, id: 'r', v: 'Done' }, planOp(plan)]);
-    const view = viewOf(send('getData') as TrackerData);
-    expect(view.plan).toEqual(plan);
+    return { load: () => send('getData') as TrackerData, save: (...ops: unknown[]) => { send('applyOps', ops); } };
+  };
+  const old = (note: string): TrackerData => ({ ...emptyData(), log: { [OLD_PLAN_DATE]: { v: {}, note } } });
+
+  it('comes back unchanged from the sheet, with the script as it is', () => {
+    const { load, save } = connect(), none = emptyData();
+    save({ t: 'habit', habit: run }, { t: 'set', date: START, id: 'r', v: 'Done' }, goalOp(none, goal({ steps })), monthlyOp(none, 'r', 4));
+    const view = viewOf(load());
+    expect(view.plan).toEqual({ goals: [goal({ steps })], monthly: { r: 4 } });
     expect(view.habits[0]).toMatchObject({ name: 'Run', monthly: 4 });
     expect(Object.keys(view.log)).toEqual([START]);
+    save(monthlyOp(load(), 'r', 0), removeGoalOp(load(), 'g'));
+    expect(viewOf(load()).plan).toEqual({ goals: [], monthly: {} });
+  });
+  it('keeps a goal added on another device when this one still has an old copy', () => {
+    const { load, save } = connect();
+    save(goalOp(emptyData(), goal()));
+    const stale = load();
+    save(goalOp(load(), second));
+    save(goalOp(stale, goal({ steps })));
+    expect(readPlan(load()).goals).toEqual([goal({ steps }), second]);
+  });
+  it('still reads goals saved by the first version, and can edit and remove them', () => {
+    let data = old(`Goals. ${JSON.stringify({ goals: [goal(), second], monthly: { r: 4 } })}`);
+    expect(readPlan(data)).toEqual({ goals: [goal(), second], monthly: { r: 4 } });
+    data = applyOp(data, goalOp(data, goal({ name: 'New name' })));
+    data = applyOp(data, removeGoalOp(data, 'g2'));
+    data = applyOp(data, monthlyOp(data, 'r', 0));
+    expect(readPlan(data)).toEqual({ goals: [goal({ name: 'New name' })], monthly: {} });
+  });
+  it('gives every goal a day of its own', () => {
+    const data = Array.from({ length: 300 }, (_, i) => goal({ id: `x${i}` })).reduce((d, g) => applyOp(d, goalOp(d, g)), emptyData());
+    expect(readPlan(data).goals).toHaveLength(300);
+    expect(viewOf(data).log).toEqual({});
   });
   it('is empty when there is none, and skips what makes no sense', () => {
-    expect(readPlan(emptyData())).toEqual({ goals: [], monthly: {} });
-    const bad = (note: string) => readPlan({ ...emptyData(), log: { [PLAN_DATE]: { v: {}, note } } });
-    expect(bad('hello')).toEqual({ goals: [], monthly: {} });
-    expect(bad('{"goals":[null,{"id":"a"},7],"monthly":{"r":"x","q":0}}')).toEqual({ goals: [], monthly: {} });
-  });
-  it('leaves the tracker itself alone', () => {
-    const data = applyOp(emptyData(), planOp(plan));
-    expect(viewOf(data).log).toEqual({});
-    expect(data.log[PLAN_DATE]).toBeDefined();
+    for (const data of [emptyData(), old('hello'), old('{"goals":[null,{"id":"a"},7],"monthly":{"r":"x","q":0}}')]) expect(readPlan(data)).toEqual({ goals: [], monthly: {} });
   });
 });

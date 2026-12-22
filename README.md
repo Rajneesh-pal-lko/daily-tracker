@@ -38,7 +38,7 @@ Screens only use the `TrackerStorage` interface. To add another home for the dat
 - A daily streak forgives one missed day a week. The missed day is not counted, and a second miss within the week starts the streak again.
 - A habit with a smaller goal, such as 3 days a week, has a streak in weeks that reached the goal.
 - A goal is a plant. Each day a linked habit is done waters it once (half for partly), and a finished one-time task waters it three times. It is fully grown when it has six sevenths of the waterings its habits plan until the finish date, so one day off a week is fine. It gets thirsty after some dry days, but never dies or shrinks.
-- Goals and monthly habits are saved as text in the Note of 2000-01-01 in the Log tab, so an older `Code.gs` keeps them too. Leave that row alone.
+- Each goal and monthly habit is saved as text in the Note of its own day before 2000-01-02 in the Log tab, so an older `Code.gs` keeps them too, and two devices do not overwrite each other's goals. Leave those rows alone.
 - Rest days never count against you.
 
 ## Connect your Google Sheet

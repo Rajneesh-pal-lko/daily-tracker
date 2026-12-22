@@ -8,6 +8,9 @@ import type { Notify } from './App';
 import { Arrows, Face, Mark, Screen, markClass, paint } from './ui';
 import { shade } from './Year';
 
+/* Four clear steps, so the day number is easy to read on each. */
+const step4 = (s: number | null) => (s === null ? null : s < 0.3 ? 0 : s < 0.6 ? 0.15 : s < 0.85 ? 0.88 : 1);
+
 export function Month({ data, now, onOpenDay, onAdd, notify }: {
   data: TrackerData; now: string; onOpenDay: (d: string) => void; onAdd: () => void; notify: Notify;
 }) {
@@ -64,7 +67,7 @@ export function Month({ data, now, onOpenDay, onAdd, notify }: {
               {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <span key={d}>{d}</span>)}
               {days.map((d, i) => {
                 const s = dayShare(habits, data.log, d), note = data.log[d]?.note;
-                return <button type="button" key={d} style={{ ...shade(s), gridColumnStart: i ? undefined : ((parse(first).getDay() + 6) % 7) + 1 }} className={`${s === null ? '' : 'shade'}${s !== null && s > 0.55 ? ' deep' : ''}${d === now ? ' now' : ''}`} disabled={d > now} onClick={() => onOpenDay(d)}
+                return <button type="button" key={d} style={{ ...shade(step4(s)), gridColumnStart: i ? undefined : ((parse(first).getDay() + 6) % 7) + 1 }} className={`${s === null ? '' : 'shade'}${s !== null && s >= 0.6 ? ' deep' : ''}${d === now ? ' now' : ''}`} disabled={d > now} onClick={() => onOpenDay(d)}
                   aria-label={`${format(d, { day: 'numeric', month: 'long' })}, ${s === null ? 'nothing marked' : `${percent(s)} done`}${note ? ', has a note' : ''}`}>{i + 1}{note && <i />}</button>;
               })}
             </div>

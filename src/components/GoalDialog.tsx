@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { addDays } from '@/lib/dates';
 import { PLANTS, type Goal, type Step } from '@/lib/plan';
 import type { Habit } from '@/lib/types';
-import { changePlan } from '@/lib/use-tracker';
+import { removeGoal, saveGoal } from '@/lib/use-tracker';
 import type { Notify } from './App';
 import { PLANT_NAMES, PlantArt } from './PlantArt';
 import { Chip } from './ui';
@@ -28,13 +28,13 @@ export function GoalDialog({ goal, isNew, habits, onClose, onAddHabit, notify }:
     if (!draft.start || !draft.end || draft.end <= draft.start) return setError('The finish date has to be after the start date.');
     if (!draft.habits.length && !steps.length) return setError('Choose at least one habit, or add a task. That is what waters the plant.');
     const saved = { ...draft, name: draft.name.trim(), reward: draft.reward.trim(), steps };
-    changePlan(p => ({ ...p, goals: p.goals.some(g => g.id === saved.id) ? p.goals.map(g => (g.id === saved.id ? saved : g)) : [...p.goals, saved] }));
+    saveGoal(saved);
     onClose();
   }
 
   function remove() {
-    changePlan(p => ({ ...p, goals: p.goals.filter(g => g.id !== goal.id) }));
-    notify(`${goal.name} removed`, () => changePlan(p => ({ ...p, goals: [...p.goals, goal] })));
+    removeGoal(goal.id);
+    notify(`${goal.name} removed`, () => saveGoal(goal));
     onClose();
   }
 

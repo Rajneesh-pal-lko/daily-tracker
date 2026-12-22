@@ -4,7 +4,7 @@ import { growth, standing, type Growth } from '@/lib/growth';
 import { isDaily, type Goal, type View } from '@/lib/plan';
 import { averageRate, mark, soFar, streak } from '@/lib/stats';
 import type { Habit } from '@/lib/types';
-import { changePlan, tracker } from '@/lib/use-tracker';
+import { editGoal, tracker } from '@/lib/use-tracker';
 import { Garden } from './Garden';
 import { PlantArt } from './PlantArt';
 import { Icon, Mark, Screen, paint } from './ui';
@@ -73,7 +73,7 @@ export const Drop = () => <svg width="14" height="16" viewBox="0 0 14 16" aria-h
 function GoalCard({ goal, data, now, onEdit }: { goal: Goal; data: View; now: string; onEdit: () => void }) {
   const g = growth(goal, data.habits, data.log, now);
   const linked = data.habits.filter(h => goal.habits.includes(h.id));
-  const finish = (i: number) => changePlan(p => ({ ...p, goals: p.goals.map(x => (x.id !== goal.id ? x : { ...x, steps: x.steps.map((s, j) => (i !== j ? s : s.done ? { text: s.text } : { ...s, done: now })) })) }));
+  const finish = (i: number) => editGoal(goal.id, x => ({ ...x, steps: x.steps.map((s, j) => (i !== j ? s : s.done ? { text: s.text } : { ...s, done: now })) }));
   const water = Number.isInteger(g.water) ? g.water : g.water.toFixed(1);
 
   return (
