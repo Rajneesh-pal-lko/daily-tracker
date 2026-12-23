@@ -3,6 +3,7 @@ import { GREY, IDEAS, KIND_LABELS, MAX_COLORS, SWATCHES, plural } from '@/lib/co
 import { plantsOf, sizeOf } from '@/lib/garden';
 import { duePerDay, type Goal } from '@/lib/plan';
 import { SPECIES } from '@/lib/species';
+import { missedColor } from '@/lib/stats';
 import type { Habit, KeyColor, Kind } from '@/lib/types';
 import { editGoal, saveExtras, tracker } from '@/lib/use-tracker';
 import type { Notify } from './App';
@@ -13,6 +14,9 @@ import { Chip } from './ui';
 const clean = (s: string) => s.replace(/[|=]/g, '/').trim();
 
 type Row = KeyColor & { row: number };
+
+/** Catches a year that is only half typed. */
+const FIRST_START = '2010-01-01';
 
 export function HabitDialog({ habit, isNew, habits, goals, onClose, onNewGoal, notify }: {
   habit: Habit; isNew: boolean; habits: Habit[]; goals: Goal[]; onClose: () => void; /** To plant a goal for this habit right after. */ onNewGoal: (habit: string) => void; notify: Notify;
@@ -41,6 +45,7 @@ export function HabitDialog({ habit, isNew, habits, goals, onClose, onNewGoal, n
     const key: KeyColor[] = colors.map(c => ({ label: clean(c.label), color: c.color.toUpperCase(), kind: c.kind, was: c.was }));
     const labels = key.map(k => k.label.toLowerCase());
     if (!draft.name.trim()) return setError('Give the habit a name.');
+    if (!(draft.start >= FIRST_START)) return setError('Choose the day it starts.');
     if (labels.includes('')) return setError('Give every colour a meaning, or remove it.');
     if (new Set(labels).size < labels.length) return setError('Two colours have the same meaning. Make them different.');
     const { monthly, plant: chosen, ...rest } = draft;
@@ -75,6 +80,8 @@ export function HabitDialog({ habit, isNew, habits, goals, onClose, onNewGoal, n
           </div>
           {often === 'week' && <select aria-label="Days a week" value={draft.goal} onChange={e => field({ goal: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{plural(n, 'day')} a week</option>)}</select>}
           {often === 'month' && <select aria-label="Days a month" value={draft.monthly} onChange={e => field({ monthly: Number(e.target.value) })}>{Array.from({ length: 20 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{plural(n, 'day')} a month</option>)}</select>}</div>
+        <div><label htmlFor="habit-start">Start date</label><input id="habit-start" type="date" min={FIRST_START} value={draft.start} onChange={e => field({ start: e.target.value })} />
+          <p className="soft">{often === 'day' ? `From this day on, a day you leave empty turns into “${missedColor(colors).label || 'Not done'}” after 2 days. You can still change it later.` : 'It counts from this day on.'}</p></div>
         <div><h3>Goals it waters</h3><p className="soft">Each time you do it, these grow too. One habit can help more than one goal.</p>
           <div className="chips" role="group" aria-label="Goals it waters">
             {goals.map(g => <Chip key={g.id} pressed={waters.includes(g.id)} onClick={() => setWaters(w => (w.includes(g.id) ? w.filter(x => x !== g.id) : [...w, g.id]))}>{g.name}</Chip>)}

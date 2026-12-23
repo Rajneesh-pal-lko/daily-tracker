@@ -75,9 +75,9 @@ export function App() {
   /* A connect link holds the private key, so it leaves the address bar as soon as it has been read. */
   const { mode, loaded } = state;
   const { data, google } = useMemo(() => {
-    const view = viewOf(state.data), all = combine(view.occasions, state.calendar), shown = events ? all : { ...all, others: [] };
+    const view = viewOf(state.data, now), all = combine(view.occasions, state.calendar), shown = events ? all : { ...all, others: [] };
     return { data: { ...view, occasions: all.occasions, habits: withMarkers(view.habits) }, google: shown };
-  }, [state.data, state.calendar, events]);
+  }, [state.data, state.calendar, events, now]);
   useEffect(() => {
     if (mode !== 'boot' && location.hash.startsWith('#connect=')) history.replaceState(null, '', location.pathname);
   }, [mode]);

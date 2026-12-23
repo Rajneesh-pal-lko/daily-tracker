@@ -1,16 +1,22 @@
 import type { Habit, KeyColor, Kind, TrackerData } from './types';
 import { GREY } from './constants';
 import { addDays, addMonths, monday, monthDays, parse } from './dates';
-import { duePerDay, isDaily } from './plan';
+import { duePerDay, isDaily, openFrom } from './plan';
 
 type Log = TrackerData['log'];
 
 const isGood = (k: Kind | null) => k === 'done' || k === 'partly';
 
+/** The colour of a habit on a day, and whether it became that by being left empty. */
+export type Marked = KeyColor & { auto?: boolean };
+
+/** What a missed day looks like: the colour the person chose for it, if there is one. */
+export const missedColor = (key: KeyColor[]): KeyColor => key.find(k => k.kind === 'missed') ?? { label: 'Not done', color: GREY, kind: 'missed' };
+
 /** The colour marked for a habit on a day. A label missing from the colour key shows grey and is not counted. */
-export function mark(h: Habit, log: Log, date: string): KeyColor | null {
+export function mark(h: Habit, log: Log, date: string): Marked | null {
   const v = log[date]?.v[h.id];
-  if (!v) return null;
+  if (!v) return log[date]?.missed?.has(h.id) ? { ...missedColor(h.key), auto: true } : null;
   return h.key.find(k => k.label.toLowerCase() === v.toLowerCase()) ?? { label: v, color: GREY, kind: 'rest' };
 }
 
@@ -25,16 +31,15 @@ export function firstDay(h: Habit, log: Log, now: string): string {
   return first;
 }
 
-/** Share of the plan that was done, 0 to 1. Today counts only once it is marked. Null when there is nothing to count. */
+/** Share of the plan that was done, 0 to 1. A day that is still open counts only once it is marked. Null when there is nothing to count. */
 export function rate(h: Habit, log: Log, from: string, to: string, now: string): number | null {
   const first = firstDay(h, log, now);
   let start = from < first ? first : from;
-  let end = to > now ? now : to;
-  if (end === now && !kindOf(h, log, now)) end = addDays(now, -1);
+  const end = to > now ? now : to, open = openFrom(h, now);
   let days = 0, due = 0, score = 0;
   for (; start <= end; start = addDays(start, 1)) {
     const k = kindOf(h, log, start);
-    if (k === 'rest') continue;
+    if (k === 'rest' || (!k && (start >= open || start < h.start))) continue;
     days++;
     due += duePerDay(h, start);
     score += k === 'done' ? 1 : k === 'partly' ? 0.5 : 0;
@@ -50,19 +55,20 @@ const FORGIVE_EVERY = 7;
 /**
  * A daily habit has a streak in days. Any other has a streak in weeks or months that reached its number.
  * Rest days never break a streak, one missed day a week is forgiven (but not counted),
- * and today or this week does not break it while still open.
+ * and a day or week that is still open does not break it.
  */
 export function streak(h: Habit, log: Log, now: string): Streak {
   const first = firstDay(h, log, now);
   let run = 0, best = 0;
 
   if (isDaily(h)) {
+    const open = openFrom(h, now);
     let sinceMiss = FORGIVE_EVERY;
     for (let d = first; d <= now; d = addDays(d, 1)) {
       const k = kindOf(h, log, d);
       sinceMiss++;
       if (isGood(k)) best = Math.max(best, ++run);
-      else if (k === 'rest' || (d === now && !k)) continue;
+      else if (k === 'rest' || (!k && d >= open)) continue;
       else if (run && sinceMiss >= FORGIVE_EVERY) sinceMiss = 0;
       else { run = 0; sinceMiss = FORGIVE_EVERY; }
     }
@@ -107,8 +113,11 @@ export function soFar(h: Habit, log: Log, date: string): string {
   return h.monthly ? `${count(h, log, monthDays(date.slice(0, 7))).done} of ${h.monthly} this month` : `${week(h, log, date).done} of ${h.goal} this week`;
 }
 
+/** Whether anything was coloured in by hand on a day. */
+export const isColoured = (habits: Habit[], log: Log, date: string) => habits.some(h => log[date]?.v[h.id]);
+
 /**
- * How well one day went over all habits, 0 to 1. Null when nothing is marked.
+ * How well one day went over all habits, 0 to 1. Null when there is nothing to show for it.
  * Rest days, and blank days of habits that are not daily, are left out.
  */
 export function dayShare(habits: Habit[], log: Log, date: string): number | null {

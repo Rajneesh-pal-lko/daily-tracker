@@ -157,6 +157,59 @@ test('month: each tap on a square moves to the next colour, and undo takes it ba
   expect(sheet.log()[0]![3]).toBe('Done');
 });
 
+test('start date: an empty day turns into not done after two days, and a habit can start later', async ({ page, context }) => {
+  const sheet = fakeSheet();
+  await withGym(page, context, sheet);
+  const start = page.getByLabel('Start date'), dialog = page.getByRole('dialog');
+  await tab(page, 'Habits');
+  await page.getByRole('button', { name: 'Edit Gym' }).click();
+  await expect(start).toHaveValue('2026-12-22');
+  await start.fill('');
+  await dialog.getByRole('button', { name: 'Save habit' }).click();
+  await expect(dialog.getByText('Choose the day it starts.')).toBeVisible();
+  await start.fill('2026-12-18');
+  await dialog.getByRole('button', { name: 'Save habit' }).click();
+
+  /* It is the 22nd: the 21st is still open, the 20th is not. */
+  await tab(page, 'Today');
+  await expect(page.getByText('One square is still blank from yesterday. Tomorrow it counts as not done.')).toBeVisible();
+  await tab(page, 'Month');
+  const square = (d: number) => page.getByRole('button', { name: new RegExp(`^Gym, ${d} Dec`) });
+  for (const [d, text] of [[17, 'blank'], [18, 'Not done, left empty'], [20, 'Not done, left empty'], [21, 'blank']] as const) await expect(square(d)).toHaveAccessibleName(new RegExp(`: ${text}$`));
+  for (const text of ['Done', 'Partly', 'Not done', 'Done']) { await square(19).click(); await expect(square(19)).toHaveAccessibleName(new RegExp(`: ${text}$`)); }
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(square(19)).toHaveAccessibleName(/: Not done$/);
+
+  await page.getByRole('button', { name: /^20 December, 0% done/ }).click();
+  const tile = page.getByRole('article', { name: 'Gym' });
+  await expect(tile).toContainText('Not done, left empty');
+  await tap(page, 'Gym');
+  await expect(tile).toContainText('Done');
+  await saved(page);
+  /* Only what was marked by hand is in the sheet. */
+  expect(sheet.log().map(r => r[3])).toEqual(['Not done', 'Done']);
+  expect(sheet.habits()[1]![6]).toBeTruthy();
+
+  await tab(page, 'Habits');
+  await page.getByRole('button', { name: 'Add a habit' }).click();
+  await dialog.getByLabel('Track my').fill('Run');
+  await start.fill('2027-01-01');
+  await dialog.getByRole('button', { name: 'Save habit' }).click();
+  await expect(page.getByRole('article', { name: 'Run' })).toContainText('Every day, from Fri 1 January 2027');
+  await tab(page, 'Today');
+  await page.getByRole('button', { name: 'Back to today' }).click();
+  await expect(page.getByText('Starting later: Run on Fri 1 January 2027.')).toBeVisible();
+  await expect(page.getByText('0 of 1 coloured in')).toBeVisible();
+  await saved(page);
+
+  await page.clock.setFixedTime('2027-01-03T10:00:00');
+  await page.reload();
+  await expect(page.getByRole('article', { name: 'Run' })).toBeVisible();
+  await expect(page.getByText('Starting later')).toHaveCount(0);
+  await tab(page, 'Month');
+  await expect(page.getByRole('button', { name: /^Run, 1 Jan/ })).toHaveAccessibleName(/: Not done, left empty$/);
+});
+
 test('goals: planted, watered by a habit and a task, kept in the sheet', async ({ page, context }) => {
   const sheet = fakeSheet();
   await open(context, sheet);

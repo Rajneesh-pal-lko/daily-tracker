@@ -56,7 +56,7 @@ describe('plans for a date', () => {
     let data = applyOp(emptyData(), goalOp(emptyData(), goal));
     for (const p of many) data = applyOp(data, occasionOp(data, p));
     data = applyOp(data, removeOccasionOp(data, 'p7'));
-    const view = viewOf(data);
+    const view = viewOf(data, NOW);
     expect(view.occasions).toHaveLength(59);
     expect(view.occasions.find(o => o.id === 'p8')).toEqual(many[8]);
     expect(view.plan.goals).toEqual([goal]);

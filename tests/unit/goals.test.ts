@@ -66,12 +66,12 @@ describe('plan', () => {
   it('comes back unchanged from the sheet, with the script as it is', () => {
     const { load, save } = connect(), none = emptyData();
     save({ t: 'habit', habit: run }, { t: 'set', date: START, id: 'r', v: 'Done' }, goalOp(none, goal({ steps })), extrasOp(none, 'r', { monthly: 4, plant: 'maple' }));
-    const view = viewOf(load());
+    const view = viewOf(load(), START);
     expect(view.plan).toEqual({ goals: [goal({ steps })], monthly: { r: 4 }, plants: { r: 'maple' } });
     expect(view.habits[0]).toMatchObject({ name: 'Run', monthly: 4, plant: 'maple' });
     expect(Object.keys(view.log)).toEqual([START]);
     save(extrasOp(load(), 'r', {}), removeGoalOp(load(), 'g'));
-    expect(viewOf(load()).plan).toEqual({ goals: [], monthly: {}, plants: {} });
+    expect(viewOf(load(), START).plan).toEqual({ goals: [], monthly: {}, plants: {} });
   });
   it('keeps a goal added on another device when this one still has an old copy', () => {
     const { load, save } = connect();
@@ -92,7 +92,7 @@ describe('plan', () => {
   it('gives every goal a day of its own', () => {
     const data = Array.from({ length: 300 }, (_, i) => goal({ id: `x${i}` })).reduce((d, g) => applyOp(d, goalOp(d, g)), emptyData());
     expect(readPlan(data).goals).toHaveLength(300);
-    expect(viewOf(data).log).toEqual({});
+    expect(viewOf(data, START).log).toEqual({});
   });
   it('is empty when there is none, and skips what makes no sense', () => {
     for (const data of [emptyData(), old('hello'), old('{"goals":[null,{"id":"a"},7],"monthly":{"r":"x","q":0}}')]) expect(readPlan(data)).toEqual({ goals: [], monthly: {}, plants: {} });

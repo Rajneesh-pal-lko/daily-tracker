@@ -109,7 +109,7 @@ describe('the garden', () => {
   it('leaves a flower for each day a daily goal was reached', () => {
     let g = goal({ plant: 'tulip', steps: [{ text: 'Plan the day' }] });
     for (const d of [0, 1, 3]) g = tick(g, 0, addDays(MON, d));
-    const view: View = { ...viewOf(sampleData('2027-06-15')), habits: [], log: {}, plan: { ...viewOf(sampleData('2027-06-15')).plan, goals: [g] } };
+    const view: View = { ...viewOf(sampleData('2027-06-15'), '2027-06-15'), habits: [], log: {}, plan: { ...viewOf(sampleData('2027-06-15'), '2027-06-15').plan, goals: [g] } };
     expect(plantings(view, addDays(MON, 4))[0]).toMatchObject({ flowers: [3], flower: 'tulip', text: '0%, reached 3×' });
   });
   it('gives habits different plants of the right size, and keeps to the one that was chosen', () => {
@@ -121,14 +121,14 @@ describe('the garden', () => {
     expect(plantsOf([...habits].reverse())).toEqual(plantsOf(habits));
   });
   it('can go back in time, to when less was planted', () => {
-    const view: View = viewOf(sampleData('2027-06-15')), all = plantings(view, '2027-06-15');
+    const view: View = viewOf(sampleData('2027-06-15'), '2027-06-15'), all = plantings(view, '2027-06-15');
     expect(all).toHaveLength(view.habits.length + view.plan.goals.length);
     const start = firstPlanted(view, '2027-06-15'), then = plantings(view, start, '2027-06-15');
     expect(then.length).toBe(view.habits.length);
     expect(then.every(p => p.flowers.reduce((a, b) => a + b) <= 1 && p.grown.every(g => g < 0.3))).toBe(true);
   });
   it('puts each habit near its goals, and each goal near its habits', () => {
-    const all = plantings(viewOf(sampleData('2027-06-15')), '2027-06-15');
+    const all = plantings(viewOf(sampleData('2027-06-15'), '2027-06-15'), '2027-06-15');
     for (const p of all) for (const id of p.near) expect(all.find(q => q.id === id)?.near).toContain(p.id);
     expect(all.some(p => p.near.length)).toBe(true);
   });

@@ -136,7 +136,7 @@ export function plantings(data: View, date: string, now = date): Planting[] {
     ...habits.filter(h => !past || firstDay(h, data.log, now) <= date).map((habit): Planting => {
       const { days, grown, flowers, thirsty } = habitGrowth(habit, data.log, date), plant = plants.get(habit.id)!;
       return {
-        id: habit.id, name: habit.name, plant, size: SPECIES[plant].size, seed: numberOf(habit.id), grown, flowers, flower: flowerOf(plant), thirsty, text: days ? plural(days, 'time') : 'Just planted',
+        id: habit.id, name: habit.name, plant, size: SPECIES[plant].size, seed: numberOf(habit.id), grown, flowers, flower: flowerOf(plant), thirsty, text: days ? plural(days, 'time') : habit.start > date ? 'Starts later' : 'Just planted',
         waters: [habit.id], near: data.plan.goals.filter(g => g.habits.includes(habit.id)).map(g => g.id), habit,
       };
     }),

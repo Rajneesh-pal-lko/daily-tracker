@@ -3,13 +3,14 @@ import { MOODS, percent, plural } from '@/lib/constants';
 import { addMonths, format, monthDays, parse } from '@/lib/dates';
 import { between } from '@/lib/agenda';
 import type { Combined } from '@/lib/calendar';
-import { averageRate, countsAsDone, dayShare, mark, rate } from '@/lib/stats';
+import { isClosed, isDaily } from '@/lib/plan';
+import { averageRate, countsAsDone, dayShare, isColoured, mark, rate } from '@/lib/stats';
 import { dates } from '@/lib/occasions';
 import type { Habit, TrackerData } from '@/lib/types';
 import { tracker } from '@/lib/use-tracker';
 import type { Notify } from './App';
 import { KindSign, lookOf } from './PlanCard';
-import { Arrows, Face, Mark, Screen, markClass, paint } from './ui';
+import { Arrows, Face, Mark, Screen, markClass, paint, wordOf } from './ui';
 import { shade } from './Year';
 
 /* Four clear steps, so the day number is easy to read on each. */
@@ -32,8 +33,9 @@ export function Month({ data, now, google, onPlans, onOpenDay, onAdd, notify }: 
 
   /** Each tap moves a square on: blank, then every colour of the key in turn, then blank again. */
   function step(h: Habit, d: string) {
-    const before = data.log[d]?.v[h.id] ?? '', i = h.key.findIndex(k => k.label === mark(h, data.log, d)?.label);
-    const v = h.key[i + 1]?.label ?? '';
+    const before = data.log[d]?.v[h.id] ?? '', current = mark(h, data.log, d), i = current?.auto ? -1 : h.key.findIndex(k => k.label === current?.label);
+    /* A blank of long ago looks the same as a missed day, so from there it goes straight to the first colour. */
+    const v = h.key[i + 1]?.label ?? (current?.kind === 'missed' && isClosed(h, d, now) ? h.key[0]!.label : '');
     tracker.change({ t: 'set', date: d, id: h.id, v });
     notify(`${h.name}, ${format(d, { day: 'numeric', month: 'short' })}: ${v || 'cleared'}`, () => tracker.change({ t: 'set', date: d, id: h.id, v: before }));
   }
@@ -42,17 +44,17 @@ export function Month({ data, now, google, onPlans, onOpenDay, onAdd, notify }: 
     <Screen title={format(first, { month: 'long' })}
       text={average === null ? `${month.slice(0, 4)}. Nothing to count yet.` : `${month.slice(0, 4)}. You reached ${percent(average)} of your goals${change ? `, ${plural(Math.abs(change), 'point')} ${change > 0 ? 'up on' : 'below'} the month before` : ''}.`}
       controls={<Arrows what="month" onPrev={() => setMonth(m => addMonths(m, -1))} onNext={() => setMonth(m => addMonths(m, 1))} atEnd={month >= now.slice(0, 7)} />}
-      band={<div className="facts"><div><b>{perfect}</b>perfect {perfect === 1 ? 'day' : 'days'}</div><div><b>{days.filter(d => dayShare(habits, data.log, d) !== null).length}</b>days coloured</div><div><b>{notes}</b>{notes === 1 ? 'note' : 'notes'}</div></div>}>
+      band={<div className="facts"><div><b>{perfect}</b>perfect {perfect === 1 ? 'day' : 'days'}</div><div><b>{days.filter(d => isColoured(habits, data.log, d)).length}</b>days coloured</div><div><b>{notes}</b>{notes === 1 ? 'note' : 'notes'}</div></div>}>
       <div className="stack">
-        <section className="card"><div className="head"><h2>Every habit, every day</h2><p className="soft">Tap a square to change it. Tap again for the next colour.</p></div>
+        <section className="card"><div className="head"><h2>Every habit, every day</h2><p className="soft">Tap a square to change it. Tap again for the next colour.{habits.some(isDaily) && ' An empty day of a daily habit counts as missed after 2 days.'}</p></div>
           {habits.length ? <div className="scroll"><div className="matrix" style={{ '--days': days.length, '--habits': habits.length + 1 } as CSSProperties}>
             <i />{days.map(d => <span key={d} className={d === now ? 'day-name now' : 'day-name'}><b>{Number(d.slice(8))}</b> {format(d, { weekday: 'narrow' })}</span>)}<span className="total">Done</span>
             {habits.map(h => (
               <Fragment key={h.id}>
                 <h3 style={paint(h.key[0]?.color)}><span>{h.name}</span></h3>
                 {days.map(d => {
-                  const k = mark(h, data.log, d), text = `${h.name}, ${format(d, { day: 'numeric', month: 'short' })}: ${k?.label ?? 'blank'}`;
-                  return <button type="button" key={d} className={markClass(k)} style={paint(k?.color)} title={text} aria-label={text} disabled={d > now} onClick={() => step(h, d)} />;
+                  const k = mark(h, data.log, d), text = `${h.name}, ${format(d, { day: 'numeric', month: 'short' })}: ${wordOf(k)}`;
+                  return <button type="button" key={d} className={markClass(k, d < h.start)} style={paint(k?.color)} title={text} aria-label={text} disabled={d > now} onClick={() => step(h, d)} />;
                 })}
                 <b className="total">{days.filter(d => countsAsDone(mark(h, data.log, d))).length}</b>
               </Fragment>

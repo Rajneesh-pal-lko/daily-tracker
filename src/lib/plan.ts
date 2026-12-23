@@ -2,7 +2,7 @@ import { addDays, daysInMonth } from './dates';
 import { GOALS_FROM, isDate, list, noteOp, parseNote, text, type Json } from './notes';
 import { readOccasions, type Occasion } from './occasions';
 import { isPlant, type Plant } from './species';
-import type { Habit, TrackerData } from './types';
+import type { Day, Habit, TrackerData } from './types';
 
 /* Goals, and what the sheet has no column for in a habit. They live in the notes of old days: see notes.ts. */
 const LAST_DAY = '2000-01-01';
@@ -88,10 +88,34 @@ export function readPlan(data: TrackerData): Plan {
   return { goals: [...goals.values()].sort((a, b) => (a.id < b.id ? -1 : 1)), monthly, plants };
 }
 
-export function viewOf(data: TrackerData): View {
-  const plan = readPlan(data);
+export function viewOf(data: TrackerData, now: string): View {
+  const plan = readPlan(data), habits = data.habits.map(h => ({ ...h, monthly: plan.monthly[h.id], plant: plan.plants[h.id] }));
   const log = Object.fromEntries(Object.entries(data.log).filter(([date]) => date > LAST_DAY));
-  return { ...data, log, plan, occasions: readOccasions(data), habits: data.habits.map(h => ({ ...h, monthly: plan.monthly[h.id], plant: plan.plants[h.id] })) };
+  return { ...data, log: withMissed(habits, log, now), plan, occasions: readOccasions(data), habits };
+}
+
+/** An empty day of a daily habit is open until the day after. From this many days on it counts as not done. */
+const CLOSES_AFTER = 2;
+/** Days from here on can still be filled in without having been missed. */
+export const openFrom = (h: Habit, now: string) => (isDaily(h) ? addDays(now, 1 - CLOSES_AFTER) : now);
+export const isClosed = (h: Habit, date: string, now: string) => isDaily(h) && !!h.start && date >= h.start && date < openFrom(h, now);
+
+/**
+ * Adds the days that were left empty too long. They are not written to the sheet: so a mark from a phone that
+ * was offline still counts, and another start date is right for the past as well.
+ */
+function withMissed(habits: Habit[], log: TrackerData['log'], now: string): TrackerData['log'] {
+  const missed: Record<string, Day> = {};
+  for (const h of habits) {
+    if (h.archived || !isDaily(h) || !isDate(h.start)) continue;
+    const open = openFrom(h, now);
+    for (let d = h.start > LAST_DAY ? h.start : addDays(LAST_DAY, 1); d < open; d = addDays(d, 1)) {
+      if (log[d]?.v[h.id]) continue;
+      const day = (missed[d] ??= { v: {}, ...log[d] });
+      day.missed = (day.missed ?? new Set()).add(h.id);
+    }
+  }
+  return { ...log, ...missed };
 }
 
 const ownerOf = (row: Json) => readGoal(row.goal)?.id ?? (text(row.removed) || text(row.habit));

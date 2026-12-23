@@ -9,7 +9,7 @@ import { isDaily, type View } from '@/lib/plan';
 import { isOver } from '@/lib/rounds';
 import { numberOf } from '@/lib/species';
 import { dayShare, mark, soFar, streak } from '@/lib/stats';
-import type { Occasion } from '@/lib/occasions';
+import { dates, type Occasion } from '@/lib/occasions';
 import type { Habit, KeyColor } from '@/lib/types';
 import { tracker } from '@/lib/use-tracker';
 import type { Notify } from './App';
@@ -17,7 +17,7 @@ import { GardenStrip } from './Garden';
 import { Drop, Steps } from './GoalCard';
 import { PlanCard } from './PlanCard';
 import { PlantArt } from './plants/PlantArt';
-import { Arrows, Chip, Face, Icon, Mark, Screen, Sign, paint } from './ui';
+import { Arrows, Chip, Face, Icon, Mark, Screen, Sign, paint, wordOf } from './ui';
 
 /** Plans up to this many days away show on Today. */
 const SOON = 14;
@@ -26,8 +26,10 @@ export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGar
   data: View; now: string; date: string; onDate: (d: string) => void; onAdd: () => void; onManage: () => void; onGoals: () => void; onGarden: () => void; google: Combined; onPlans: () => void; onEditPlan: (o: Occasion) => void; notify: Notify;
 }) {
   const [watered, setWatered] = useState<{ id: string; n: number } | null>(null);
-  const habits = data.habits.filter(h => !h.archived);
-  const day = data.log[date], yesterday = addDays(now, -1);
+  const all = data.habits.filter(h => !h.archived), day = data.log[date];
+  /* A habit that starts later waits under the others, unless it was already done on this day. */
+  const waiting = all.filter(h => h.start > now && !day?.v[h.id]), habits = all.filter(h => !waiting.includes(h));
+  const yesterday = addDays(now, -1);
   const marked = habits.filter(h => day?.v[h.id]).length;
   const missing = habits.filter(h => isDaily(h) && h.start < now && !data.log[yesterday]?.v[h.id]).length;
   const title = date === now ? 'Today' : date === yesterday ? 'Yesterday' : format(date, { weekday: 'long' });
@@ -40,7 +42,7 @@ export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGar
   const coming = next.filter(i => i.start > now && i.start <= addDays(now, SOON)).slice(0, 4);
   const card = (i: (typeof next)[number]) => <PlanCard key={i.key} item={i} now={now} short onEdit={onEditPlan} />;
 
-  if (!habits.length) return <Screen title="What do you want to track?" text="Pick two or three to start. Small and steady works best, and you can add more any time."><FirstHabits onAdd={onAdd} /></Screen>;
+  if (!all.length) return <Screen title="What do you want to track?" text="Pick two or three to start. Small and steady works best, and you can add more any time."><FirstHabits onAdd={onAdd} /></Screen>;
 
   /** A linked habit that was just done waters its goals: say how far they have grown. */
   function done(h: Habit, k: KeyColor | undefined) {
@@ -48,7 +50,7 @@ export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGar
     setWatered(w => ({ id: h.id, n: (w?.n ?? 0) + 1 }));
     const goals = data.plan.goals.filter(g => g.habits.includes(h.id) && date >= g.start && !isOver(g, now));
     const log = { ...data.log, [date]: { ...day, v: { ...day?.v, [h.id]: k.label } } };
-    const before = habitGrowth(h, data.log, now).days, { days } = habitGrowth(h, log, now), join = days > before && joined(days) ? news(days, flowerOf(plantsOf(habits).get(h.id)!)) : '';
+    const before = habitGrowth(h, data.log, now).days, { days } = habitGrowth(h, log, now), join = days > before && joined(days) ? news(days, flowerOf(plantsOf(all).get(h.id)!)) : '';
     const text = [goals.length && `Watered: ${goals.map(g => `${g.name}, ${percent(allRounds(g, data.habits, log, now).now.grown)} grown`).join('; ')}`, join].filter(Boolean).join('. ');
     if (text) notify(text);
   }
@@ -67,14 +69,15 @@ export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGar
         );
       })}</div>}>
       <div className="stack">
-        {date === now && missing > 0 && <div className="nudge"><span>{missing === 1 ? 'One square is' : `${missing} squares are`} still blank from yesterday.</span><button type="button" className="link" onClick={() => onDate(yesterday)}>Fill in yesterday</button></div>}
+        {date === now && missing > 0 && <div className="nudge"><span>{missing === 1 ? 'One square is' : `${missing} squares are`} still blank from yesterday. Tomorrow {missing === 1 ? 'it counts' : 'they count'} as not done.</span><button type="button" className="link" onClick={() => onDate(yesterday)}>Fill in yesterday</button></div>}
         {onDay.length > 0 && <section aria-label="Plans for this day"><div className="head"><h2>{date === now ? 'Plans for today' : 'Plans for this day'}</h2><button type="button" className="link" onClick={onPlans}>See all plans</button></div><div className="plan-list wide">{onDay.map(card)}</div></section>}
         <section aria-label="Habits">
-          <div className="head"><h2>{marked === habits.length ? 'All coloured in. Well done.' : `${marked} of ${habits.length} coloured in`}</h2><button type="button" className="link" onClick={onManage}>Edit habits</button></div>
+          <div className="head"><h2>{!habits.length ? 'Nothing to colour in yet' : marked === habits.length ? 'All coloured in. Well done.' : `${marked} of ${habits.length} coloured in`}</h2><button type="button" className="link" onClick={onManage}>Edit habits</button></div>
           <div className="tiles">
             {habits.map(h => <Tile key={h.id + date} habit={h} data={data} now={now} date={date} onDone={k => done(h, k)} />)}
             <button type="button" className="add" onClick={onAdd}><Icon d="M12 5v14M5 12h14" size={26} />Add a habit</button>
           </div>
+          {waiting.length > 0 && <p className="soft waiting">Starting later: {waiting.map(h => `${h.name} on ${dates({ start: h.start, end: h.start }, now)}`).join('; ')}.</p>}
         </section>
         {date === now && coming.length > 0 && <section aria-label="Coming up"><div className="head"><h2>Coming up</h2><button type="button" className="link" onClick={onPlans}>See all plans</button></div><div className="plan-list wide">{coming.map(card)}</div></section>}
         {date === now && soon.length > 0 && <section aria-label="Goals"><div className="head"><h2>Goals for today and this week</h2><button type="button" className="link" onClick={onGoals}>See all goals</button></div>
@@ -105,18 +108,18 @@ export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGar
 function Tile({ habit: h, data, now, date, onDone }: { habit: Habit; data: View; now: string; date: string; onDone: (k: KeyColor | undefined) => void }) {
   const [open, setOpen] = useState(false);
   const [tapped, setTapped] = useState(false); // only a tap plays the colour flooding in, not opening the page
-  const current = mark(h, data.log, date), main = h.key[0]!;
+  const current = mark(h, data.log, date), main = h.key[0]!, marked = !!current && !current.auto; // a day left empty is still one tap away from done
   const s = streak(h, data.log, now), waters = data.plan.goals.some(g => g.habits.includes(h.id));
   const set = (v: string) => { setTapped(true); tracker.change({ t: 'set', date, id: h.id, v }); onDone(h.key.find(k => k.label === v)); };
 
   return (
     <article className={`tile${current ? ' on' : ''}${open ? ' open' : ''}${tapped ? ' tapped' : ''}`} aria-label={h.name} style={paint((current ?? main).color)}>
-      <button type="button" className="tap" aria-pressed={!!current} onClick={() => set(current ? '' : main.label)}
-        aria-label={current ? `${h.name}: ${current.label}. Clear` : `Mark ${h.name}: ${main.label}`} />
+      <button type="button" className="tap" aria-pressed={marked} onClick={() => set(marked ? '' : main.label)}
+        aria-label={marked ? `${h.name}: ${current.label}. Clear` : `Mark ${h.name}: ${main.label}`} />
       <div className="tile-text">
         {current && <i className="flood" key={current.label} />}
         <h3>{h.name}{waters && <Drop />}</h3>
-        <p>{current ? current.label : soFar(h, data.log, date) || 'Every day'}</p>
+        <p>{current ? wordOf(current) : soFar(h, data.log, date) || 'Every day'}</p>
         <div className="tile-foot">
           <span>{s.run > 1 ? `${plural(s.run, s.unit)} in a row` : ' '}</span>
           <span className="recent" aria-hidden="true">{Array.from({ length: 7 }, (_, i) => addDays(date, i - 6)).map(d => <Mark key={d} mark={mark(h, data.log, d)} />)}</span>
@@ -125,7 +128,7 @@ function Tile({ habit: h, data, now, date, onDone }: { habit: Habit; data: View;
       </div>
       <button type="button" className="more" aria-label={`Other choices for ${h.name}`} aria-expanded={open} onClick={() => setOpen(!open)}><Icon d="M6 12h.01M12 12h.01M18 12h.01" /></button>
       {open && <div className="chips choices" role="group" aria-label={`Choices for ${h.name}`}>{h.key.map(k => {
-        const on = current?.label === k.label;
+        const on = marked && current.label === k.label;
         return <Chip key={k.label} color={k.color} pressed={on} onClick={() => { set(on ? '' : k.label); setOpen(false); }}><Mark mark={k} />{k.label}</Chip>;
       })}</div>}
     </article>

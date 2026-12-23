@@ -3,6 +3,7 @@ import { percent, plural } from '@/lib/constants';
 import { BECOME, FLOWER_SIZES, FULL, habitGrowth, news, type Planting } from '@/lib/garden';
 import { allRounds } from '@/lib/growth';
 import { howOften, type View } from '@/lib/plan';
+import { dates } from '@/lib/occasions';
 import { isOver } from '@/lib/rounds';
 import { SPECIES } from '@/lib/species';
 import { countsAsDone, mark, soFar, streak } from '@/lib/stats';
@@ -40,7 +41,7 @@ export function PlantDialog({ planting: p, data, now, onClose, onEdit, onWater, 
       {p.goal && <GoalCard goal={p.goal} data={data} now={now} onEdit={onEdit} />}
       {h && g && s && <div className="stack">
         <div className="portrait"><PlantArt plant={p.plant} grown={p.grown} flowers={p.flowers} flower={p.flower} seed={p.seed} thirsty={p.thirsty} /></div>
-        <div><h2>{h.name}</h2><p className="soft">{SPECIES[p.plant].name} · {howOften(h).toLowerCase()}</p></div>
+        <div><h2>{h.name}</h2><p className="soft">{SPECIES[p.plant].name} · {howOften(h).toLowerCase()}{h.start > now && `, from ${dates({ start: h.start, end: h.start }, now)}`}</p></div>
         <div className="facts"><div><b>{g.days}</b>{g.days === 1 ? 'time' : 'times'} done</div><div><b>{s.run}</b>{s.run === 1 ? s.unit : `${s.unit}s`} in a row</div></div>
         <div><p>{g.days ? `${upper(and(g.flowers.map((n, k) => n && `${n} ${FLOWER_SIZES[k]}`).filter(x => !!x).reverse() as string[]))} ${g.days === 1 ? 'flower' : 'flowers'}. ` : ''}{small ? `${FULL - small} more, and the small ones join into ${BECOME} big ones.` : 'Each day you do it, a flower opens.'}</p>
           <div className="meter"><i style={{ width: percent(small / FULL) }} /></div></div>

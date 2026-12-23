@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { MOODS } from '@/lib/constants';
+import type { Marked } from '@/lib/stats';
 import type { KeyColor, Kind } from '@/lib/types';
 
 /** Dark or white, whichever reads better on a colour. */
@@ -18,9 +19,10 @@ export const Sign = ({ mark, size }: { mark: KeyColor; size?: number }) => <Icon
 
 /*
  * One coloured-in square. The shape says how it counts, so nothing depends on telling colours apart:
- * full is done, half is partly, a dot is missed, a ring is a rest day.
+ * full is done, half is partly, a dot is missed, a ring is a rest day. A faint one is from before the habit started.
  */
-export const markClass = (mark: { kind: Kind } | null | undefined) => (mark ? `mark ${mark.kind}` : 'mark');
+export const markClass = (mark: { kind: Kind } | null | undefined, early = false) => (mark ? `mark ${mark.kind}` : early ? 'mark early' : 'mark');
+export const wordOf = (mark: Marked | null) => (!mark ? 'blank' : mark.auto ? `${mark.label}, left empty` : mark.label);
 export const Mark = ({ mark }: { mark: KeyColor | null | undefined }) => <i className={markClass(mark)} style={paint(mark?.color)} />;
 
 const MOUTHS = ['M7.5 13.5c1.5 4 7.5 4 9 0z', 'M8 14c1.5 2.5 6.5 2.5 8 0', 'M8.5 15h7', 'M8 16c1.5-2 6.5-2 8 0', 'M7.5 17c1.5-3.5 7.5-3.5 9 0'];

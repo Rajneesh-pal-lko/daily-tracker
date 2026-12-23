@@ -2,11 +2,11 @@ import { Fragment, useState, type CSSProperties, type ReactNode } from 'react';
 import { percent, plural } from '@/lib/constants';
 import { MONTHS, addDays, daysInMonth, format, monday } from '@/lib/dates';
 import { howOften } from '@/lib/plan';
-import { averageRate, countsAsDone, dayShare, mark, rate, streak } from '@/lib/stats';
+import { averageRate, countsAsDone, dayShare, isColoured, mark, rate, streak } from '@/lib/stats';
 import type { Habit, TrackerData } from '@/lib/types';
 import { tracker } from '@/lib/use-tracker';
 import type { Notify } from './App';
-import { Arrows, Chip, Icon, Mark, Screen, markClass, paint } from './ui';
+import { Arrows, Chip, Icon, Mark, Screen, markClass, paint, wordOf } from './ui';
 
 export const shade = (share: number | null) => (share === null ? undefined : ({ '--share': `${Math.round(15 + share * 85)}%` } as CSSProperties));
 
@@ -20,7 +20,7 @@ export function Year({ data, now, onAdd, onEdit, onOpenDay, notify }: {
   const h = habits.find(x => x.id === habitId);
   if (!habits.length) return <Screen title="Your year" text="Add a habit to start colouring."><div className="card"><button type="button" className="btn" onClick={onAdd}>Add a habit</button></div></Screen>;
 
-  const shares = Object.keys(data.log).filter(d => d.startsWith(`${year}-`) && d <= now).map(d => dayShare(habits, data.log, d)).filter(s => s !== null);
+  const shares = Object.keys(data.log).filter(d => d.startsWith(`${year}-`) && d <= now && isColoured(habits, data.log, d)).map(d => dayShare(habits, data.log, d));
 
   return (
     <Screen title={h ? `Track my ${h.name}` : `My ${year}`} text={h ? h.why || 'One square a day.' : `${plural(shares.length, 'day')} coloured, ${shares.filter(s => s === 1).length} of them perfect. ${percent(averageRate(habits, data.log, `${year}-01-01`, `${year}-12-31`, now))} of your goals reached.`}
@@ -99,7 +99,7 @@ function OneHabit({ h, data, now, year, onEdit, notify }: { h: Habit; data: Trac
 
   function color(date: string) {
     const before = data.log[date]?.v[h.id] ?? '';
-    const v = mark(h, data.log, date)?.label === brush.label ? '' : brush.label;
+    const v = before && mark(h, data.log, date)?.label === brush.label ? '' : brush.label;
     tracker.change({ t: 'set', date, id: h.id, v });
     notify(`${format(date, { day: 'numeric', month: 'short' })}: ${v || 'cleared'}`, () => tracker.change({ t: 'set', date, id: h.id, v: before }));
   }
@@ -109,7 +109,7 @@ function OneHabit({ h, data, now, year, onEdit, notify }: { h: Habit; data: Trac
       <section className="card stack">
         <div><h2>Pick a colour, then tap the squares</h2>
           <div className="chips" role="group" aria-label="Colour key">{h.key.map((k, i) => <Chip key={k.label} color={k.color} pressed={k === brush} onClick={() => setBrush(i)}><Mark mark={k} />{k.label}<small>{counts.get(k.label) ?? 0}</small></Chip>)}</div></div>
-        <Grid year={year} now={now} onPick={color} square={d => { const k = mark(h, data.log, d); return { style: paint(k?.color), className: markClass(k), text: k?.label ?? 'blank' }; }}
+        <Grid year={year} now={now} onPick={color} square={d => { const k = mark(h, data.log, d); return { style: paint(k?.color), className: markClass(k, d < h.start), text: wordOf(k) }; }}
           foot={<><span title="Days done or partly done">Total</span>{totals.map((n, i) => <b key={i}>{n || ''}</b>)}</>} />
       </section>
       <div className="stack">

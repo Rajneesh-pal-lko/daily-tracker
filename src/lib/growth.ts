@@ -44,7 +44,7 @@ export function growth(goal: Goal, habits: Habit[], log: TrackerData['log'], now
   for (let d = goal.start; d <= goal.end || d <= now; d = addDays(d, 1)) {
     if (d <= goal.end) {
       span++;
-      for (const h of linked) due += oneDay ? 1 : duePerDay(h, d) * (isDaily(h) ? ease : 1);
+      for (const h of linked) if (d >= h.start) due += oneDay ? 1 : duePerDay(h, d) * (isDaily(h) ? ease : 1);
       if (d < now) dueByNow = due;
     }
     if (d > now) continue;

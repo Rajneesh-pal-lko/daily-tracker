@@ -133,6 +133,8 @@ details li + li, .points li + li { margin-top: 6px; }
 .tile-text > :not(.flood) { position: relative; }
 .tile h3 { font-size: 23px; font-weight: 700; padding-right: 44px; line-height: 1.12; }
 .tile p { color: var(--soft); font-weight: 500; margin-top: 4px; }
+.waiting { margin-top: 14px; }
+dialog input + .soft { margin-top: 8px; }
 .tile.on .tile-text { color: var(--t); }
 .tile.on p { color: inherit; }
 .flood { position: absolute; inset: 0; background: var(--c); }
@@ -156,7 +158,7 @@ details li + li, .points li + li { margin-top: 6px; }
 .scroll { overflow-x: auto; margin-top: 14px; }
 .matrix { display: grid; grid-template-columns: minmax(96px, 150px) repeat(var(--days), minmax(14px, 1fr)) 42px; gap: clamp(3px, .3vw, 4px); align-items: center; min-width: 670px; }
 .matrix > .mark { border: 0; padding: 0; width: 100%; aspect-ratio: 1; }
-.matrix > .mark:disabled, .grid button:disabled, .calendar button:disabled { opacity: .45; }
+.matrix > .mark:disabled, .grid button:disabled, .calendar button:disabled, .mark.early { opacity: .45; }
 .matrix h3 { font-size: 15px; display: flex; align-items: center; gap: 8px; padding-right: 6px; }
 .matrix h3::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--c, transparent); }
 .day-name { font-size: 13px; text-align: center; line-height: 1.25; color: var(--soft); }
