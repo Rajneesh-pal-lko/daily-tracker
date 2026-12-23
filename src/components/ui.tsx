@@ -15,6 +15,7 @@ const SIGNS: Record<Kind, string> = { done: 'M5 12.5l4.5 4.5L19 7.5', partly: 'M
 export function Icon({ d, size = 24 }: { d: string; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 }
+export const Cross = () => <Icon d={SIGNS.missed} size={16} />;
 export const Sign = ({ mark, size }: { mark: KeyColor; size?: number }) => <Icon d={SIGNS[mark.kind]} size={size} />;
 
 /*
@@ -22,7 +23,7 @@ export const Sign = ({ mark, size }: { mark: KeyColor; size?: number }) => <Icon
  * full is done, half is partly, a dot is missed, a ring is a rest day. A faint one is from before the habit started.
  */
 export const markClass = (mark: { kind: Kind } | null | undefined, early = false) => (mark ? `mark ${mark.kind}` : early ? 'mark early' : 'mark');
-export const wordOf = (mark: Marked | null) => (!mark ? 'blank' : mark.auto ? `${mark.label}, left empty` : mark.label);
+export const wordOf = (mark: Marked | null) => (!mark ? 'blank' : mark.auto === 'day' ? `${mark.label}, left empty` : mark.auto ? `${mark.label} this ${mark.auto}` : mark.label);
 export const Mark = ({ mark }: { mark: KeyColor | null | undefined }) => <i className={markClass(mark)} style={paint(mark?.color)} />;
 
 const MOUTHS = ['M7.5 13.5c1.5 4 7.5 4 9 0z', 'M8 14c1.5 2.5 6.5 2.5 8 0', 'M8.5 15h7', 'M8 16c1.5-2 6.5-2 8 0', 'M7.5 17c1.5-3.5 7.5-3.5 9 0'];

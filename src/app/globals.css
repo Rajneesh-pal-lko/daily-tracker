@@ -388,6 +388,7 @@ details li .btn { margin: 4px 8px 4px 0; min-height: 44px; }
 .fill i { display: block; }
 .fill { position: relative; height: 46px; border-radius: 8px; background: var(--empty); overflow: hidden; display: flex; align-items: flex-end; }
 .fill i { width: 100%; background: color-mix(in srgb, var(--c, #35b56c) 60%, var(--empty)); }
+.fill svg { position: absolute; top: 5px; left: 50%; margin-left: -8px; color: var(--soft); }
 .fill.full i { background: var(--c, #35b56c); }
 .earlier { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 500; }
 .fills { display: flex; gap: 4px; } .fills .fill { width: 14px; height: 26px; border-radius: 5px; }

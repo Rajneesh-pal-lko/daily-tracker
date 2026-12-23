@@ -1,5 +1,5 @@
 /* Lets the site open without internet. Always prefers the newest files when online. */
-const CACHE = 'daily-tracker-v12';
+const CACHE = 'daily-tracker-v13';
 
 /* Keeps the page and every file it names, so the first visit is enough to work offline. */
 async function keepPage() {

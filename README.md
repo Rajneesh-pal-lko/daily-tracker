@@ -43,6 +43,7 @@ Screens only use the `TrackerStorage` interface. To add another home for the dat
 - The shape of a square says how it counts: full is done, half is partly, a dot is missed, a ring is a rest day.
 - A habit counts from its start date, which can be in the past or the future. One that starts later waits under the others on Today.
 - An empty day of a daily habit is open until the day after. From the second day on it counts as not done, and one tap still changes it. This is worked out each time and not written to the sheet, so a mark from a phone that was offline is never lost and the start date can be moved.
+- For a weekly habit the week as a whole counts: one that ends below its number can be filled in on Monday and counts as not done from Tuesday. A month can be filled in on the 1st and counts from the 2nd. In Month and Year that is one mark, on the last empty day. A first week or month that the start date cut short is not judged.
 - One tap on Today marks a habit with the first colour of its key. The other colours are behind the three dots.
 - A daily streak forgives one missed day a week. The missed day is not counted, and a second miss within the week starts the streak again.
 - A habit with a smaller goal, such as 3 days a week, has a streak in weeks that reached the goal.

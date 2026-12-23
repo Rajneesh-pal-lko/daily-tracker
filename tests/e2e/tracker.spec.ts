@@ -210,6 +210,48 @@ test('start date: an empty day turns into not done after two days, and a habit c
   await expect(page.getByRole('button', { name: /^Run, 1 Jan/ })).toHaveAccessibleName(/: Not done, left empty$/);
 });
 
+test('weeks and months: one below its number can be filled in the next day, and then counts as not done', async ({ page, context }) => {
+  const sheet = fakeSheet(), dialog = page.getByRole('dialog');
+  await withGym(page, context, sheet);
+  await tab(page, 'Habits');
+  await page.getByRole('button', { name: 'Edit Gym' }).click();
+  await dialog.getByRole('button', { name: 'Weekly' }).click();
+  await dialog.getByLabel('Start date').fill('2026-12-14');
+  await expect(dialog.getByText('A week below its number turns into “Not done” after 2 days, so on Tuesday.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Save habit' }).click();
+  const gym = page.getByRole('article', { name: 'Gym' });
+  await expect(gym.getByRole('img', { name: 'The last 8 weeks, 1 not done' })).toBeVisible();
+  await tab(page, 'Today');
+  await tap(page, 'Gym');
+  await saved(page);
+
+  /* Monday: the week of the 21st is over with 1 of 3, and can still be filled in. */
+  await page.clock.setFixedTime('2026-12-28T10:00:00');
+  await page.reload();
+  await expect(page.getByText('Gym: 1 of 3 last week. Tomorrow that counts as not done.')).toBeVisible();
+  await page.getByRole('button', { name: 'Fill in what you forgot' }).click();
+  await expect(gym).toContainText('1 of 3 this week');
+  await expect(gym).not.toContainText('not done');
+
+  await page.clock.setFixedTime('2026-12-29T10:00:00');
+  await page.reload();
+  await expect(page.getByText('last week. Tomorrow')).toHaveCount(0);
+  await tab(page, 'Month');
+  const square = (d: number) => page.getByRole('button', { name: new RegExp(`^Gym, ${d} Dec`) });
+  await expect(square(26)).toHaveAccessibleName(/: blank$/);
+  await expect(square(27)).toHaveAccessibleName(/: Not done this week$/);
+  await page.getByRole('button', { name: /^26 December/ }).click();
+  await expect(gym).toContainText('1 of 3 this week, not done');
+  await tap(page, 'Gym');
+  await page.getByRole('button', { name: /^Friday 25 December/ }).click();
+  await tap(page, 'Gym');
+  await expect(gym).toContainText('Done');
+  await saved(page);
+  expect(sheet.log().map(r => r[3])).toEqual(['Done', 'Done', 'Done']);
+  await tab(page, 'Month');
+  await expect(square(27)).toHaveAccessibleName(/: blank$/);
+});
+
 test('goals: planted, watered by a habit and a task, kept in the sheet', async ({ page, context }) => {
   const sheet = fakeSheet();
   await open(context, sheet);

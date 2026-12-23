@@ -7,7 +7,7 @@ import { numberOf } from '@/lib/species';
 import { mark } from '@/lib/stats';
 import { editGoal } from '@/lib/use-tracker';
 import { PlantArt } from './plants/PlantArt';
-import { Mark } from './ui';
+import { Cross, Mark } from './ui';
 
 export const Drop = () => <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path d="M7 1C10 5 13 8 13 10.5A6 5.3 0 0 1 1 10.5C1 8 4 5 7 1z" fill="#4db2ff" /></svg>;
 
@@ -42,8 +42,8 @@ export function GoalCard({ goal, data, now, onEdit }: { goal: Goal; data: View; 
   );
 }
 
-/** A small jar, filled as far as it went. Full ones stand out. */
-export const Fill = ({ share, name }: { share: number; name?: string }) => <span><span className={share >= 1 ? 'fill full' : 'fill'}><i style={{ height: `${Math.min(1, share) * 100}%` }} /></span>{name && <small>{name}</small>}</span>;
+/** A small jar, filled as far as it went. Full ones stand out, and one that was not reached in time has a cross. */
+export const Fill = ({ share, name, missed = false }: { share: number; name?: string; missed?: boolean }) => <span><span className={share >= 1 ? 'fill full' : 'fill'}><i style={{ height: `${Math.min(1, share) * 100}%` }} />{missed && <Cross />}</span>{name && <small>{name}</small>}</span>;
 
 /** How the goal really grew, over a dashed line for the plan. */
 function Line({ g }: { g: Growth }) {

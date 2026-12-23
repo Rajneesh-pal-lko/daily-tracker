@@ -3,7 +3,8 @@ import { newHabit } from '@/lib/constants';
 import { addDays } from '@/lib/dates';
 import { growth, standing } from '@/lib/growth';
 import { applyOp, emptyData } from '@/lib/ops';
-import { OLD_PLAN_DATE, extrasOp, goalOp, readPlan, removeGoalOp, viewOf, type Goal } from '@/lib/plan';
+import { OLD_PLAN_DATE, extrasOp, goalOp, readPlan, removeGoalOp, type Goal } from '@/lib/plan';
+import { viewOf } from '@/lib/view';
 import type { TrackerData } from '@/lib/types';
 import { fakeSheet } from '../support/fake-sheet';
 

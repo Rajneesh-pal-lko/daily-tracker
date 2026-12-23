@@ -33,8 +33,8 @@ export interface Day {
   v: Record<string, string>;
   mood?: string;
   note?: string;
-  /** Ids of the habits that were left empty too long. Worked out by viewOf, never saved. */
-  missed?: Set<string>;
+  /** Id of a habit to what was left undone: this day, or the week or month it is in. Worked out by viewOf, never saved. */
+  missed?: Map<string, 'day' | 'week' | 'month'>;
 }
 
 export interface TrackerData {

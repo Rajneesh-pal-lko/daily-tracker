@@ -8,7 +8,7 @@ import { allRounds, standing } from '@/lib/growth';
 import { isDaily, type View } from '@/lib/plan';
 import { isOver } from '@/lib/rounds';
 import { numberOf } from '@/lib/species';
-import { dayShare, mark, soFar, streak } from '@/lib/stats';
+import { dayShare, isMissed, mark, periodOf, soFar, standingOf, streak } from '@/lib/stats';
 import { dates, type Occasion } from '@/lib/occasions';
 import type { Habit, KeyColor } from '@/lib/types';
 import { tracker } from '@/lib/use-tracker';
@@ -32,6 +32,8 @@ export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGar
   const yesterday = addDays(now, -1);
   const marked = habits.filter(h => day?.v[h.id]).length;
   const missing = habits.filter(h => isDaily(h) && h.start < now && !data.log[yesterday]?.v[h.id]).length;
+  /* Weeks and months that ended yesterday below their number: today is the last day to fill them in. */
+  const ended = habits.filter(h => { const days = periodOf(h, yesterday); return !isDaily(h) && days[0]! >= h.start && days.at(-1) === yesterday && !standingOf(h, data.log, days).reached; });
   const title = date === now ? 'Today' : date === yesterday ? 'Yesterday' : format(date, { weekday: 'long' });
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday(date), i));
   const soon = data.plan.goals.filter(g => (g.period === 'day' || g.period === 'week') && g.start <= now && !isOver(g, now)).map(goal => ({ goal, r: allRounds(goal, data.habits, data.log, now) }));
@@ -70,6 +72,7 @@ export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGar
       })}</div>}>
       <div className="stack">
         {date === now && missing > 0 && <div className="nudge"><span>{missing === 1 ? 'One square is' : `${missing} squares are`} still blank from yesterday. Tomorrow {missing === 1 ? 'it counts' : 'they count'} as not done.</span><button type="button" className="link" onClick={() => onDate(yesterday)}>Fill in yesterday</button></div>}
+        {date === now && ended.length > 0 && <div className="nudge"><span>{ended.map(h => `${h.name}: ${standingOf(h, data.log, periodOf(h, yesterday)).done} of ${h.monthly ?? h.goal} last ${h.monthly ? 'month' : 'week'}`).join('. ')}. Tomorrow {ended.length === 1 ? 'that counts' : 'those count'} as not done.</span><button type="button" className="link" onClick={() => onDate(yesterday)}>Fill in what you forgot</button></div>}
         {onDay.length > 0 && <section aria-label="Plans for this day"><div className="head"><h2>{date === now ? 'Plans for today' : 'Plans for this day'}</h2><button type="button" className="link" onClick={onPlans}>See all plans</button></div><div className="plan-list wide">{onDay.map(card)}</div></section>}
         <section aria-label="Habits">
           <div className="head"><h2>{!habits.length ? 'Nothing to colour in yet' : marked === habits.length ? 'All coloured in. Well done.' : `${marked} of ${habits.length} coloured in`}</h2><button type="button" className="link" onClick={onManage}>Edit habits</button></div>
@@ -108,7 +111,9 @@ export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGar
 function Tile({ habit: h, data, now, date, onDone }: { habit: Habit; data: View; now: string; date: string; onDone: (k: KeyColor | undefined) => void }) {
   const [open, setOpen] = useState(false);
   const [tapped, setTapped] = useState(false); // only a tap plays the colour flooding in, not opening the page
-  const current = mark(h, data.log, date), main = h.key[0]!, marked = !!current && !current.auto; // a day left empty is still one tap away from done
+  /* A missed week or month is said in words, since it is not about this one day. */
+  const found = mark(h, data.log, date), current = found?.auto === 'week' || found?.auto === 'month' ? null : found, main = h.key[0]!;
+  const marked = !!current && !current.auto; // a day left empty is still one tap away from done
   const s = streak(h, data.log, now), waters = data.plan.goals.some(g => g.habits.includes(h.id));
   const set = (v: string) => { setTapped(true); tracker.change({ t: 'set', date, id: h.id, v }); onDone(h.key.find(k => k.label === v)); };
 
@@ -119,7 +124,7 @@ function Tile({ habit: h, data, now, date, onDone }: { habit: Habit; data: View;
       <div className="tile-text">
         {current && <i className="flood" key={current.label} />}
         <h3>{h.name}{waters && <Drop />}</h3>
-        <p>{current ? wordOf(current) : soFar(h, data.log, date) || 'Every day'}</p>
+        <p>{current ? wordOf(current) : `${soFar(h, data.log, date) || 'Every day'}${isMissed(h, data.log, periodOf(h, date), now) ? ', not done' : ''}`}</p>
         <div className="tile-foot">
           <span>{s.run > 1 ? `${plural(s.run, s.unit)} in a row` : ' '}</span>
           <span className="recent" aria-hidden="true">{Array.from({ length: 7 }, (_, i) => addDays(date, i - 6)).map(d => <Mark key={d} mark={mark(h, data.log, d)} />)}</span>

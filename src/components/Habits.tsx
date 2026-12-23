@@ -6,7 +6,7 @@ import { PERIODS, duePerDay, howOften, isDaily, type Goal, type Period, type Vie
 import { dates } from '@/lib/occasions';
 import { PERIOD_NAMES, isOver, lastMonths } from '@/lib/rounds';
 import { numberOf, type Plant } from '@/lib/species';
-import { firstDay, mark, soFar, streak, timesDone } from '@/lib/stats';
+import { firstDay, isMissed, mark, soFar, streak, timesDone } from '@/lib/stats';
 import type { Habit } from '@/lib/types';
 import { tracker } from '@/lib/use-tracker';
 import { Drop, Fill, GoalCard } from './GoalCard';
@@ -120,5 +120,6 @@ function History({ h, data, now, rhythm }: { h: Habit; data: View; now: string; 
   const first = firstDay(h, data.log, now);
   const spans = rhythm === 'week' ? Array.from({ length: 8 }, (_, i) => monday(addDays(now, (i - 7) * 7))).map((w, i) => ({ days: Array.from({ length: 7 }, (_, d) => addDays(w, d)), due: h.goal, /* The month, under its first week. */ name: i === 0 || Number(w.slice(8)) <= 7 ? MONTHS[Number(w.slice(5, 7)) - 1]! : '\u00a0' }))
     : lastMonths(now, 6).map(m => ({ days: monthDays(m), due: h.monthly ?? duePerDay(h, `${m}-01`) * 30, name: MONTHS[Number(m.slice(5)) - 1]! }));
-  return <div className="history" role="img" aria-label={rhythm === 'week' ? 'The last 8 weeks' : 'The last 6 months'}>{spans.map(s => <Fill key={s.days[0]} share={s.days.at(-1)! < first ? 0 : timesDone(h, data.log, s.days) / s.due} name={s.name} />)}</div>;
+  const missed = spans.map(s => isMissed(h, data.log, s.days, now)), n = missed.filter(Boolean).length;
+  return <div className="history" role="img" aria-label={`${rhythm === 'week' ? 'The last 8 weeks' : 'The last 6 months'}${n ? `, ${n} not done` : ''}`}>{spans.map((s, i) => <Fill key={s.days[0]} share={s.days.at(-1)! < first ? 0 : timesDone(h, data.log, s.days) / s.due} name={s.name} missed={missed[i]} />)}</div>;
 }

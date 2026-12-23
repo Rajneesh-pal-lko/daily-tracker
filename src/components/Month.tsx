@@ -3,7 +3,7 @@ import { MOODS, percent, plural } from '@/lib/constants';
 import { addMonths, format, monthDays, parse } from '@/lib/dates';
 import { between } from '@/lib/agenda';
 import type { Combined } from '@/lib/calendar';
-import { isClosed, isDaily } from '@/lib/plan';
+import { isClosed } from '@/lib/plan';
 import { averageRate, countsAsDone, dayShare, isColoured, mark, rate } from '@/lib/stats';
 import { dates } from '@/lib/occasions';
 import type { Habit, TrackerData } from '@/lib/types';
@@ -46,7 +46,7 @@ export function Month({ data, now, google, onPlans, onOpenDay, onAdd, notify }: 
       controls={<Arrows what="month" onPrev={() => setMonth(m => addMonths(m, -1))} onNext={() => setMonth(m => addMonths(m, 1))} atEnd={month >= now.slice(0, 7)} />}
       band={<div className="facts"><div><b>{perfect}</b>perfect {perfect === 1 ? 'day' : 'days'}</div><div><b>{days.filter(d => isColoured(habits, data.log, d)).length}</b>days coloured</div><div><b>{notes}</b>{notes === 1 ? 'note' : 'notes'}</div></div>}>
       <div className="stack">
-        <section className="card"><div className="head"><h2>Every habit, every day</h2><p className="soft">Tap a square to change it. Tap again for the next colour.{habits.some(isDaily) && ' An empty day of a daily habit counts as missed after 2 days.'}</p></div>
+        <section className="card"><div className="head"><h2>Every habit, every day</h2><p className="soft">Tap a square to change it. Tap again for the next colour. A day, week or month left undone counts as missed after 2 days.</p></div>
           {habits.length ? <div className="scroll"><div className="matrix" style={{ '--days': days.length, '--habits': habits.length + 1 } as CSSProperties}>
             <i />{days.map(d => <span key={d} className={d === now ? 'day-name now' : 'day-name'}><b>{Number(d.slice(8))}</b> {format(d, { weekday: 'narrow' })}</span>)}<span className="total">Done</span>
             {habits.map(h => (

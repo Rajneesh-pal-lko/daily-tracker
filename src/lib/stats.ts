@@ -1,22 +1,22 @@
 import type { Habit, KeyColor, Kind, TrackerData } from './types';
 import { GREY } from './constants';
-import { addDays, addMonths, monday, monthDays, parse } from './dates';
-import { duePerDay, isDaily, openFrom } from './plan';
+import { addDays, monday, monthDays, parse } from './dates';
+import { duePerDay, isDaily, openDay, openFrom } from './plan';
 
 type Log = TrackerData['log'];
 
 const isGood = (k: Kind | null) => k === 'done' || k === 'partly';
 
-/** The colour of a habit on a day, and whether it became that by being left empty. */
-export type Marked = KeyColor & { auto?: boolean };
+/** The colour of a habit on a day. When nobody marked it: what was left undone, the day or its whole week or month. */
+export type Marked = KeyColor & { auto?: 'day' | 'week' | 'month' };
 
 /** What a missed day looks like: the colour the person chose for it, if there is one. */
 export const missedColor = (key: KeyColor[]): KeyColor => key.find(k => k.kind === 'missed') ?? { label: 'Not done', color: GREY, kind: 'missed' };
 
 /** The colour marked for a habit on a day. A label missing from the colour key shows grey and is not counted. */
 export function mark(h: Habit, log: Log, date: string): Marked | null {
-  const v = log[date]?.v[h.id];
-  if (!v) return log[date]?.missed?.has(h.id) ? { ...missedColor(h.key), auto: true } : null;
+  const v = log[date]?.v[h.id], auto = log[date]?.missed?.get(h.id);
+  if (!v) return auto ? { ...missedColor(h.key), auto } : null;
   return h.key.find(k => k.label.toLowerCase() === v.toLowerCase()) ?? { label: v, color: GREY, kind: 'rest' };
 }
 
@@ -55,14 +55,13 @@ const FORGIVE_EVERY = 7;
 /**
  * A daily habit has a streak in days. Any other has a streak in weeks or months that reached its number.
  * Rest days never break a streak, one missed day a week is forgiven (but not counted),
- * and a day or week that is still open does not break it.
+ * and a day, week or month that is still open does not break it.
  */
 export function streak(h: Habit, log: Log, now: string): Streak {
-  const first = firstDay(h, log, now);
+  const first = firstDay(h, log, now), open = openDay(now);
   let run = 0, best = 0;
 
   if (isDaily(h)) {
-    const open = openFrom(h, now);
     let sinceMiss = FORGIVE_EVERY;
     for (let d = first; d <= now; d = addDays(d, 1)) {
       const k = kindOf(h, log, d);
@@ -75,23 +74,22 @@ export function streak(h: Habit, log: Log, now: string): Streak {
     return { run, best, unit: 'day', badges: [7, 21, 30, 66, 100, 365] };
   }
 
-  if (h.monthly) {
-    for (let m = first.slice(0, 7); m <= now.slice(0, 7); m = addMonths(m, 1)) {
-      const { done, rest } = count(h, log, monthDays(m)), open = monthDays(m).length - rest;
-      if (!open) continue;
-      if (done >= Math.min(h.monthly, open)) best = Math.max(best, ++run);
-      else if (m < now.slice(0, 7)) run = 0;
-    }
-    return { run, best, unit: 'month', badges: [1, 2, 3, 6, 9, 12] };
+  for (let days = periodOf(h, first); days[0]! <= now; days = periodOf(h, addDays(days.at(-1)!, 1))) {
+    const { reached, rested } = standingOf(h, log, days);
+    if (rested) continue;
+    if (reached) best = Math.max(best, ++run);
+    else if (days.at(-1)! < open) run = 0;
   }
+  return h.monthly ? { run, best, unit: 'month', badges: [1, 2, 3, 6, 9, 12] } : { run, best, unit: 'week', badges: [2, 4, 8, 12, 26, 52] };
+}
 
-  for (let w = monday(first); w <= now; w = addDays(w, 7)) {
-    const { done, rest } = week(h, log, w);
-    if (rest === 7) continue;
-    if (done >= Math.min(h.goal, 7 - rest)) best = Math.max(best, ++run);
-    else if (addDays(w, 6) < now) run = 0;
-  }
-  return { run, best, unit: 'week', badges: [2, 4, 8, 12, 26, 52] };
+/** The days of the week or month a date is in, for a habit that is not daily. */
+export const periodOf = (h: Habit, date: string): string[] => (h.monthly ? monthDays(date.slice(0, 7)) : Array.from({ length: 7 }, (_, i) => addDays(monday(date), i)));
+
+/** Whether a week or month got to its number. Rest days make the number smaller when there are not enough days left. */
+export function standingOf(h: Habit, log: Log, days: string[]) {
+  const { done, rest } = count(h, log, days);
+  return { done, rested: rest === days.length, reached: done >= Math.min(h.monthly ?? h.goal, days.length - rest) };
 }
 
 /** Days done or partly done, and rest days, among some dates. */
@@ -105,13 +103,16 @@ function count(h: Habit, log: Log, dates: string[]) {
   return { done, rest };
 }
 export const timesDone = (h: Habit, log: Log, dates: string[]) => count(h, log, dates).done;
-export const week = (h: Habit, log: Log, date: string) => count(h, log, Array.from({ length: 7 }, (_, i) => addDays(monday(date), i)));
 
 /** For a habit that is not daily: "2 of 3 this week". Empty for a daily one. */
 export function soFar(h: Habit, log: Log, date: string): string {
   if (isDaily(h)) return '';
-  return h.monthly ? `${count(h, log, monthDays(date.slice(0, 7))).done} of ${h.monthly} this month` : `${week(h, log, date).done} of ${h.goal} this week`;
+  const { done } = count(h, log, periodOf(h, date));
+  return h.monthly ? `${done} of ${h.monthly} this month` : `${done} of ${h.goal} this week`;
 }
+
+/** Whether a week or month is over for good and stayed below its number. A first one that the start date cut short is not judged. */
+export const isMissed = (h: Habit, log: Log, days: string[], now: string) => !isDaily(h) && !!h.start && days[0]! >= h.start && days.at(-1)! < openDay(now) && !standingOf(h, log, days).reached;
 
 /** Whether anything was coloured in by hand on a day. */
 export const isColoured = (habits: Habit[], log: Log, date: string) => habits.some(h => log[date]?.v[h.id]);
@@ -123,7 +124,8 @@ export const isColoured = (habits: Habit[], log: Log, date: string) => habits.so
 export function dayShare(habits: Habit[], log: Log, date: string): number | null {
   let score = 0, count = 0, marked = false;
   for (const h of habits) {
-    const k = kindOf(h, log, date);
+    /* A missed week or month says nothing about the day its mark is on. */
+    const m = mark(h, log, date), k = m && (!m.auto || m.auto === 'day') ? m.kind : null;
     if (k) marked = true;
     if (k === 'rest' || (!k && (!isDaily(h) || date < h.start))) continue;
     count++;

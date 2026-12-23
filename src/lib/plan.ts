@@ -1,8 +1,8 @@
 import { addDays, daysInMonth } from './dates';
 import { GOALS_FROM, isDate, list, noteOp, parseNote, text, type Json } from './notes';
-import { readOccasions, type Occasion } from './occasions';
+import type { Occasion } from './occasions';
 import { isPlant, type Plant } from './species';
-import type { Day, Habit, TrackerData } from './types';
+import type { Habit, TrackerData } from './types';
 
 /* Goals, and what the sheet has no column for in a habit. They live in the notes of old days: see notes.ts. */
 const LAST_DAY = '2000-01-01';
@@ -88,35 +88,10 @@ export function readPlan(data: TrackerData): Plan {
   return { goals: [...goals.values()].sort((a, b) => (a.id < b.id ? -1 : 1)), monthly, plants };
 }
 
-export function viewOf(data: TrackerData, now: string): View {
-  const plan = readPlan(data), habits = data.habits.map(h => ({ ...h, monthly: plan.monthly[h.id], plant: plan.plants[h.id] }));
-  const log = Object.fromEntries(Object.entries(data.log).filter(([date]) => date > LAST_DAY));
-  return { ...data, log: withMissed(habits, log, now), plan, occasions: readOccasions(data), habits };
-}
-
-/** An empty day of a daily habit is open until the day after. From this many days on it counts as not done. */
-const CLOSES_AFTER = 2;
-/** Days from here on can still be filled in without having been missed. */
-export const openFrom = (h: Habit, now: string) => (isDaily(h) ? addDays(now, 1 - CLOSES_AFTER) : now);
-export const isClosed = (h: Habit, date: string, now: string) => isDaily(h) && !!h.start && date >= h.start && date < openFrom(h, now);
-
-/**
- * Adds the days that were left empty too long. They are not written to the sheet: so a mark from a phone that
- * was offline still counts, and another start date is right for the past as well.
- */
-function withMissed(habits: Habit[], log: TrackerData['log'], now: string): TrackerData['log'] {
-  const missed: Record<string, Day> = {};
-  for (const h of habits) {
-    if (h.archived || !isDaily(h) || !isDate(h.start)) continue;
-    const open = openFrom(h, now);
-    for (let d = h.start > LAST_DAY ? h.start : addDays(LAST_DAY, 1); d < open; d = addDays(d, 1)) {
-      if (log[d]?.v[h.id]) continue;
-      const day = (missed[d] ??= { v: {}, ...log[d] });
-      day.missed = (day.missed ?? new Set()).add(h.id);
-    }
-  }
-  return { ...log, ...missed };
-}
+/** The habits, with what the sheet has no column for. */
+export const withPlan = (habits: Habit[], plan: Plan): Habit[] => habits.map(h => ({ ...h, monthly: plan.monthly[h.id], plant: plan.plants[h.id] }));
+/** The days that were really lived, without the ones that only hold goals and plans. */
+export const realDays = (log: TrackerData['log']) => Object.fromEntries(Object.entries(log).filter(([date]) => date > LAST_DAY));
 
 const ownerOf = (row: Json) => readGoal(row.goal)?.id ?? (text(row.removed) || text(row.habit));
 const save = (data: TrackerData, id: string, intro: string, row: Row) => noteOp(data, id, intro, row, GOALS_FROM, ownerOf);
@@ -126,6 +101,14 @@ export const removeGoalOp = (data: TrackerData, id: string) => save(data, id, 'R
 export const extrasOp = (data: TrackerData, habit: string, { monthly = 0, plant }: Pick<Habit, 'monthly' | 'plant'>) => save(data, habit, 'Habit', { habit, monthly, plant });
 
 export const isDaily = (h: Habit) => !h.monthly && h.goal === 7;
+
+/** An empty day, or a week or month below its number, is open until the day after it. From this many days on it counts as not done. */
+const CLOSES_AFTER = 2;
+/** The first day that is still open, so a week or month is too when it ends on this day or later. */
+export const openDay = (now: string) => addDays(now, 1 - CLOSES_AFTER);
+/** From here on, empty days of a habit do not count against it yet. */
+export const openFrom = (h: Habit, now: string) => (isDaily(h) ? openDay(now) : now);
+export const isClosed = (h: Habit, date: string, now: string) => isDaily(h) && !!h.start && date >= h.start && date < openDay(now);
 /** How much of the habit is due on one day. */
 export const duePerDay = (h: Habit, date: string) => (h.monthly ? h.monthly / daysInMonth(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1) : h.goal / 7);
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;

@@ -8,7 +8,7 @@ import type { Goal, View } from '@/lib/plan';
 import { choices, current, firstChoice, isOver, rounds, tick } from '@/lib/rounds';
 import { sampleData } from '@/lib/sample';
 import { SPECIES } from '@/lib/species';
-import { viewOf } from '@/lib/plan';
+import { viewOf } from '@/lib/view';
 import type { Habit, TrackerData } from '@/lib/types';
 
 const MON = '2027-03-01'; // a Monday
