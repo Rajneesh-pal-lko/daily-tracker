@@ -11,19 +11,22 @@ import { numberOf } from '@/lib/species';
 import { dayShare, isMissed, mark, periodOf, soFar, standingOf, streak } from '@/lib/stats';
 import { dates, type Occasion } from '@/lib/occasions';
 import type { Habit, KeyColor } from '@/lib/types';
-import { tracker } from '@/lib/use-tracker';
+import { saveWish, tracker } from '@/lib/use-tracker';
+import { byTurn, isOpen, tickWish } from '@/lib/wishes';
 import type { Notify } from './App';
 import { GardenStrip } from './Garden';
 import { Drop, Steps } from './GoalCard';
-import { PlanCard } from './PlanCard';
+import { KindSign, PlanCard } from './PlanCard';
 import { PlantArt } from './plants/PlantArt';
+import { QuickAdd } from './QuickAdd';
+import { WISH_LOOKS } from './WishCard';
 import { Arrows, Chip, Face, Icon, Mark, Screen, Sign, paint, wordOf } from './ui';
 
 /** Plans up to this many days away show on Today. */
 const SOON = 14;
 
-export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGarden, google, onPlans, onEditPlan, notify }: {
-  data: View; now: string; date: string; onDate: (d: string) => void; onAdd: () => void; onManage: () => void; onGoals: () => void; onGarden: () => void; google: Combined; onPlans: () => void; onEditPlan: (o: Occasion) => void; notify: Notify;
+export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGarden, google, onPlans, onEditPlan, onNext, notify }: {
+  data: View; now: string; date: string; onDate: (d: string) => void; onAdd: () => void; onManage: () => void; onGoals: () => void; onGarden: () => void; google: Combined; onPlans: () => void; onEditPlan: (o: Occasion) => void; onNext: () => void; notify: Notify;
 }) {
   const [watered, setWatered] = useState<{ id: string; n: number } | null>(null);
   const all = data.habits.filter(h => !h.archived), day = data.log[date];
@@ -42,6 +45,7 @@ export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGar
   const { next } = ahead(google.occasions, google.others, now), late = next.filter(i => i.plan && i.end < now);
   const onDay = date === now ? [...late, ...between(google.occasions, google.others, now, now)] : between(google.occasions, google.others, date, date);
   const coming = next.filter(i => i.start > now && i.start <= addDays(now, SOON)).slice(0, 4);
+  const open = data.wishes.filter(isOpen), shown = new Set([...onDay, ...coming].map(i => i.plan?.id)), first = open.filter(w => w.first && !shown.has(w.id)).sort(byTurn).slice(0, 3);
   const card = (i: (typeof next)[number]) => <PlanCard key={i.key} item={i} now={now} short onEdit={onEditPlan} />;
 
   if (!all.length) return <Screen title="What do you want to track?" text="Pick two or three to start. Small and steady works best, and you can add more any time."><FirstHabits onAdd={onAdd} /></Screen>;
@@ -91,6 +95,9 @@ export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGar
               {goal.steps.length > 0 && <Steps goal={goal} round={r.goal} now={now} />}
             </article>
           ))}</div></section>}
+        {date === now && <section className="card next-up" aria-label="What’s next"><div className="head"><h2>What’s next</h2><button type="button" className="link" onClick={onNext}>{open.length ? `See the list (${open.length})` : 'Open the list'}</button></div>
+          {first.length > 0 && <div className="steps">{first.map(w => <label key={w.id}><input type="checkbox" checked={false} onChange={() => { saveWish(tickWish(w, now)); notify(`Done: ${w.name}`, () => saveWish(w)); }} /><KindSign look={WISH_LOOKS[w.kind]} size={14} /><span>{w.name}</span></label>)}</div>}
+          <QuickAdd now={now} notify={notify} /></section>}
         <section aria-label="Your garden"><div className="head"><h2>Your garden</h2><button type="button" className="link" onClick={onGarden}>Walk through it</button></div><GardenStrip data={data} now={now} onOpen={onGarden} watered={watered} /></section>
         <section className="card day">
           <div><h2>How was the day?</h2>

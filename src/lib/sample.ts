@@ -6,6 +6,7 @@ import { extrasOp, goalOp, type Goal, type Period } from './plan';
 import { spanOf } from './rounds';
 import type { Plant } from './species';
 import type { Day, Habit, KeyColor, TrackerData } from './types';
+import { newWish, wishOp } from './wishes';
 
 const DAYS = 355;
 const GYM: KeyColor[] = [
@@ -77,7 +78,18 @@ export function sampleData(now = today()): TrackerData {
     plan('p4', 'birthday', 'Asha’s birthday', 22, { yearly: true, todo: [{ text: 'Order a cake' }] }),
     plan('p5', 'trip', 'Weekend in Rishikesh', -48, { end: addDays(now, -46) }),
   ];
+  const wishes = [
+    newWish('Finish the data course', { id: 'w9', date: addDays(now, 33), todo: [{ text: 'Watch the first part', done: addDays(now, -3) }, { text: 'Do the exercises' }, { text: 'Take the final test' }] }),
+    newWish('Learn how to take payments on my website', { id: 'w8', first: true, note: 'A complete working model, with one test payment.' }),
+    newWish('15 minute workout', { id: 'w7' }),
+    newWish('Update my CV', { id: 'w6', date: addDays(now, 6) }),
+    newWish('Buy a better desk chair', { id: 'w5' }),
+    newWish('See the mountains in spring', { id: 'w4', kind: 'visit' }),
+    newWish('Launch my website', { id: 'w3', grew: { as: 'goal', id: 'g5' } }),
+    newWish('Learn to type without looking', { id: 'w2', done: addDays(now, -20) }),
+  ];
   const data: TrackerData = { habits: rows.map(r => r.habit), log, url: '' };
   const planned = plans.reduce((d, p) => applyOp(d, occasionOp(d, p)), applyOp(data, extrasOp(data, 's6', { monthly: 8 })));
-  return goals.reduce((d, g) => applyOp(d, goalOp(d, g)), planned);
+  const planted = goals.reduce((d, g) => applyOp(d, goalOp(d, g)), planned);
+  return wishes.reduce((d, w) => applyOp(d, wishOp(d, w)), planted);
 }

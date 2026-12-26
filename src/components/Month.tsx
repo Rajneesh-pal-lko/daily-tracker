@@ -5,11 +5,10 @@ import { between } from '@/lib/agenda';
 import type { Combined } from '@/lib/calendar';
 import { isClosed } from '@/lib/plan';
 import { averageRate, countsAsDone, dayShare, isColoured, mark, rate } from '@/lib/stats';
-import { dates } from '@/lib/occasions';
 import type { Habit, TrackerData } from '@/lib/types';
 import { tracker } from '@/lib/use-tracker';
 import type { Notify } from './App';
-import { KindSign, lookOf } from './PlanCard';
+import { KindSign, lookOf, whenOf } from './PlanCard';
 import { Arrows, Face, Mark, Screen, markClass, paint, wordOf } from './ui';
 import { shade } from './Year';
 
@@ -79,7 +78,7 @@ export function Month({ data, now, google, onPlans, onOpenDay, onAdd, notify }: 
               })}
             </div>
             <p className="soft">Deeper means more done. A dot means you wrote a note{plans.length > 0 && ', and a line on top that you had a plan'}. Tap a day to open it.</p></div>
-            {plans.length > 0 && <div><div className="head"><h2>Plans this month</h2><button type="button" className="link" onClick={onPlans}>See all plans</button></div><ul className="month-plans">{plans.map(p => <li key={p.key}><KindSign look={lookOf(p)} size={14} /><b>{p.title}</b><span className="soft">{dates(p, now, p.time)}</span></li>)}</ul></div>}
+            {plans.length > 0 && <div><div className="head"><h2>Plans this month</h2><button type="button" className="link" onClick={onPlans}>See all plans</button></div><ul className="month-plans">{plans.map(p => <li key={p.key}><KindSign look={lookOf(p)} size={14} /><b>{p.title}</b><span className="soft">{whenOf(p, now)}</span></li>)}</ul></div>}
             <div><h2>Moods</h2><div className="mood-counts">{moods.map(m => <div key={m.label}><Face mood={m.label} size={34} /><b>{m.n}</b><span>{m.label}</span></div>)}</div></div>
           </section>
           <section className="card stack">

@@ -12,8 +12,8 @@ import { Chip } from './ui';
 const LENGTHS = [{ name: '30 days', days: 30 }, { name: '66 days', days: 66 }, { name: '100 days', days: 100 }, { name: '1 year', days: 365 }];
 const EXAMPLES: Record<Period, string> = { day: 'Finish one important task', week: 'Exercise three times', month: 'Read two books', year: 'Run a half marathon', own: 'Run 10 km without stopping' };
 
-export function GoalDialog({ goal, isNew, now, habits, freshPlant, onClose, onAddHabit, notify }: {
-  goal: Goal; isNew: boolean; now: string; habits: Habit[]; freshPlant: (size: Size) => Plant; onClose: () => void; onAddHabit: () => void; notify: Notify;
+export function GoalDialog({ goal, isNew, now, habits, freshPlant, onClose, onSaved, onAddHabit, notify }: {
+  goal: Goal; isNew: boolean; now: string; habits: Habit[]; freshPlant: (size: Size) => Plant; onClose: () => void; onSaved?: () => void; onAddHabit: () => void; notify: Notify;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(goal);
@@ -41,6 +41,7 @@ export function GoalDialog({ goal, isNew, now, habits, freshPlant, onClose, onAd
     if (!draft.habits.length && !steps.length) steps.push({ text: draft.name.trim() });
     const saved = { ...draft, name: draft.name.trim(), reward: draft.reward.trim(), steps };
     saveGoal(saved);
+    onSaved?.();
     onClose();
   }
 

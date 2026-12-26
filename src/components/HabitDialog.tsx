@@ -18,8 +18,8 @@ type Row = KeyColor & { row: number };
 /** Catches a year that is only half typed. */
 const FIRST_START = '2010-01-01';
 
-export function HabitDialog({ habit, isNew, habits, goals, onClose, onNewGoal, notify }: {
-  habit: Habit; isNew: boolean; habits: Habit[]; goals: Goal[]; onClose: () => void; /** To plant a goal for this habit right after. */ onNewGoal: (habit: string) => void; notify: Notify;
+export function HabitDialog({ habit, isNew, habits, goals, onClose, onSaved, onNewGoal, notify }: {
+  habit: Habit; isNew: boolean; habits: Habit[]; goals: Goal[]; onClose: () => void; onSaved?: () => void; /** To plant a goal for this habit right after. */ onNewGoal: (habit: string) => void; notify: Notify;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(habit);
@@ -57,6 +57,7 @@ export function HabitDialog({ habit, isNew, habits, goals, onClose, onNewGoal, n
       const linked = waters.includes(g.id);
       if (linked !== before.includes(g.id)) editGoal(g.id, x => ({ ...x, habits: [...x.habits.filter(id => id !== draft.id), ...(linked ? [draft.id] : [])] }));
     }
+    onSaved?.();
     onClose();
     if (newGoal) onNewGoal(draft.id);
   }

@@ -4,11 +4,21 @@ import { readOccasions } from './occasions';
 import { isDaily, openDay, readPlan, realDays, withPlan, type View } from './plan';
 import { isMissed, periodOf } from './stats';
 import type { Day, Habit, TrackerData } from './types';
+import { readWishes, tasksOf, type Wish } from './wishes';
 
 /** The tracker as the screens see it on a day. */
 export function viewOf(data: TrackerData, now: string): View {
   const plan = readPlan(data), habits = withPlan(data.habits, plan);
-  return { ...data, log: withMissed(habits, realDays(data.log), now), plan, occasions: readOccasions(data), habits };
+  const plans = readOccasions(data), there = new Set([...plan.goals, ...habits.filter(h => !h.archived), ...plans].map(x => x.id));
+  const wishes = readWishes(data).map(w => (w.grew && !there.has(w.grew.id) ? backOnList(w) : w));
+  return { ...data, log: withMissed(habits, realDays(data.log), now), plan, occasions: [...plans, ...tasksOf(wishes)], wishes, habits };
+}
+
+/** When the goal, habit or plan it became is gone, it is something for later again. */
+function backOnList(w: Wish): Wish {
+  const wish = { ...w };
+  delete wish.grew;
+  return wish;
 }
 
 /** Far enough back for any habit, and it keeps a start date with a typing mistake from taking forever. */

@@ -3,6 +3,7 @@ import { GOALS_FROM, isDate, list, noteOp, parseNote, text, type Json } from './
 import type { Occasion } from './occasions';
 import { isPlant, type Plant } from './species';
 import type { Habit, TrackerData } from './types';
+import type { Wish } from './wishes';
 
 /* Goals, and what the sheet has no column for in a habit. They live in the notes of old days: see notes.ts. */
 const LAST_DAY = '2000-01-01';
@@ -46,8 +47,8 @@ export interface Plan {
   plants: Record<string, Plant>;
 }
 
-/** What the screens work with: the tracker, with the goals and the plans for a date taken out of the log. */
-export type View = TrackerData & { plan: Plan; occasions: Occasion[] };
+/** What the screens work with: the tracker, with the goals, the plans for a date and the Next list taken out of the log. */
+export type View = TrackerData & { plan: Plan; /** With everything from the Next list that has a date. */ occasions: Occasion[]; wishes: Wish[] };
 
 type Row = { goal: Goal } | { removed: string } | { habit: string; monthly: number; plant?: Plant };
 

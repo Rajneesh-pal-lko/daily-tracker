@@ -36,6 +36,8 @@ export interface Occasion {
   todo: Todo[];
   /** Only for a task: the day it was finished. */
   done?: string;
+  /** Only for something from the Next list, which is never saved as a plan: it can be done on any day until then. */
+  by?: boolean;
 }
 
 /** What Google Calendar gets. Worked out here, so the script in the sheet does not have to change with the website. */
@@ -55,6 +57,9 @@ export interface CalendarEntry {
   again?: number;
 }
 
+export const readRemind = (x: unknown): Reminder[] => (Object.keys(REMINDERS) as Reminder[]).filter(r => list(x).includes(r));
+export const readTodo = (x: unknown): Todo[] => list(x).flatMap(t => { const { text: name, done } = (t ?? {}) as Json; return text(name) ? [{ text: text(name), ...(isDate(done) ? { done } : {}) }] : []; });
+
 export function readOccasion(x: unknown): Occasion | null {
   const o = (x ?? {}) as Json;
   if (!text(o.id) || !text(o.name) || !isDate(o.start)) return null;
@@ -63,8 +68,7 @@ export function readOccasion(x: unknown): Occasion | null {
     id: text(o.id), name: text(o.name), kind: KINDS.find(k => k === o.kind) ?? 'other', start: o.start,
     end: !yearly && isDate(o.end) && o.end > o.start ? o.end : o.start, time: /^\d{2}:\d{2}$/.test(text(o.time)) ? text(o.time) : '',
     place: text(o.place), note: text(o.note), yearly,
-    remind: (Object.keys(REMINDERS) as Reminder[]).filter(r => list(o.remind).includes(r)),
-    todo: list(o.todo).flatMap(t => { const { text: name, done } = (t ?? {}) as Json; return text(name) ? [{ text: text(name), ...(isDate(done) ? { done } : {}) }] : []; }),
+    remind: readRemind(o.remind), todo: readTodo(o.todo),
     ...(isDate(o.done) ? { done: o.done } : {}),
   };
 }
@@ -80,7 +84,8 @@ export function readOccasions(data: TrackerData): Occasion[] {
 }
 const byStart = (a: Occasion, b: Occasion) => (a.start + a.time + a.id < b.start + b.time + b.id ? -1 : 1);
 
-const ownerOf = (row: Json) => readOccasion(row.plan)?.id ?? text(row.removed);
+/** Whose day it is. A wish from the Next list also has its id under "removed". */
+export const ownerOf = (row: Json) => readOccasion(row.plan)?.id ?? text(row.removed);
 export const occasionOp = (data: TrackerData, plan: Occasion, again?: number) => noteOp(data, plan.id, 'Plan', { plan, event: { ...entryOf(plan), ...(again ? { again } : {}) } }, PLANS_FROM, ownerOf);
 export const removeOccasionOp = (data: TrackerData, id: string) => noteOp(data, id, 'Removed plan', { removed: id }, PLANS_FROM, ownerOf);
 
@@ -144,6 +149,14 @@ export function countdown(s: Span, now: string): string {
   return s.end > s.start ? `Day ${1 - to} of ${nights(s) + 1}` : 'Today';
 }
 
+/** How long there still is. For something with a last day it counts that day too. */
+export function timeLeft(o: Occasion, s: Span, now: string): string {
+  if (s.end < now && o.kind === 'task') return `${countdown(s, now).replace(' ago', '')} late`;
+  if (!o.by) return countdown(s, now);
+  const left = nights({ start: now, end: s.end });
+  return left ? `${plural(left, 'day')} left` : 'Last day';
+}
+
 /** "6:30 pm" */
 export function clock(time: string): string {
   const [h = 0, m = 0] = time.split(':').map(Number);
@@ -172,6 +185,6 @@ export function minutesBefore(o: Pick<Occasion, 'time' | 'start' | 'end' | 'remi
 export function entryOf(o: Occasion): CalendarEntry {
   /* A yearly event on 29 February would only come every fourth year. */
   const start = o.yearly && o.start.endsWith('-02-29') ? addDays(o.start, -1) : o.start, long = o.end > o.start;
-  const text = [long && o.time && `Starts at ${clock(o.time)}.`, o.note, o.todo.length > 0 && `To do before:\n${o.todo.map(t => `• ${t.text}`).join('\n')}`].filter(Boolean).join('\n\n');
+  const text = [o.by && 'This is the last day for it.', long && o.time && `Starts at ${clock(o.time)}.`, o.note, o.todo.length > 0 && `To do before:\n${o.todo.map(t => `• ${t.text}`).join('\n')}`].filter(Boolean).join('\n\n');
   return { id: o.id, title: o.name, start, end: addDays(long ? o.end : start, 1), time: long ? '' : o.time, place: o.place, text, yearly: o.yearly, remind: minutesBefore(o) };
 }

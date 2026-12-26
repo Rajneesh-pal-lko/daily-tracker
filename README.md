@@ -17,14 +17,15 @@ A daily habit tracker and journal. Mark each habit, colour your year square by s
 
 | Path | What it is |
 |---|---|
-| `src/components/` | One file per screen: Today, Habits, Plans, Garden, Month, Year, Progress, Journal, Settings |
+| `src/components/` | One file per screen: Today, Habits, Next, Plans, Garden, Month, Year, Progress, Journal, Settings |
 | `src/lib/tracker.ts` | Keeps the screen and the saved data in step: instant changes, a waiting list, retries |
 | `src/lib/stats.ts` | Streaks, goal percentages and patterns |
 | `src/lib/palette.ts` | Gives each habit its own marker colour |
 | `src/lib/plan.ts`, `rounds.ts`, `growth.ts` | Goals: how they are saved, when they start again, and how far each has grown |
 | `src/lib/occasions.ts`, `agenda.ts` | Plans for a date, such as a trip or a birthday, and how they are sorted. The code calls them occasions, because a `Plan` was already the list of goals |
+| `src/lib/wishes.ts` | The Next list: things to learn, do or get, with or without a date, and what each can become |
 | `src/lib/calendar.ts` | Google Calendar: the "Add" link, and putting what changed there together with the plans here |
-| `src/lib/notes.ts` | How goals and plans are kept as text in the sheet |
+| `src/lib/notes.ts` | How goals, plans and the Next list are kept as text in the sheet |
 | `src/lib/garden.ts`, `species.ts` | What stands in the garden, how many flowers a habit has, and how its plants grow |
 | `src/lib/layout.ts` | Where each plant stands, scattered or in rows |
 | `src/components/plants/` | The drawings: 22 plants, each drawn from a seed number and how far it has grown |
@@ -55,6 +56,9 @@ Screens only use the `TrackerStorage` interface. To add another home for the dat
 - Each goal, monthly habit and chosen plant is saved as text in the Note of its own day before 2000-01-02 in the Log tab, so an older `Code.gs` keeps them too, and two devices do not overwrite each other's goals. Leave those rows alone.
 - A plan is a trip, a function, a birthday, a task or anything else with a date. It can have a to-do list, and it counts down to its first day. A task stays until it is done, and says how late it is. A plan never counts for streaks or goals.
 - Plans are saved the same way as goals, in rows dated 1960 to 1979.
+- The Next list holds what you want to learn, do or get. Nothing on it needs a date. It can also have a last day ("by 31 January") or be for one day, and then it shows as a task among the plans, on Today and in Google Calendar until it is done.
+- When you start something from the list it becomes a goal, a habit or a plan, and the list shows how that is going. If you remove that goal, habit or plan later, it is back on the list. Paste several lines at once to add them all.
+- The Next list is saved in the same rows as the plans, so no other script is needed.
 - Rest days never count against you.
 
 ## Connect your Google Sheet

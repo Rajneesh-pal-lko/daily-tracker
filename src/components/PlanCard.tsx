@@ -1,7 +1,7 @@
 import type { Item } from '@/lib/agenda';
 import { calendarLink, type Combined } from '@/lib/calendar';
 import { format } from '@/lib/dates';
-import { countdown, dates, isDone, isTicked, stageOf, tickOccasion, tickTodo, type Kind, type Occasion } from '@/lib/occasions';
+import { countdown, dates, isDone, isTicked, stageOf, tickOccasion, tickTodo, timeLeft, type Kind, type Occasion } from '@/lib/occasions';
 import { saveOccasion, sendAgain } from '@/lib/use-tracker';
 import { Icon, paint } from './ui';
 
@@ -18,6 +18,12 @@ export const lookOf = (item: Item) => (item.plan ? LOOKS[item.plan.kind] : GOOGL
 
 export const KindSign = ({ look, size = 18 }: { look: { color: string; icon: string }; size?: number }) => <i className="kind" style={paint(look.color)}><Icon d={look.icon} size={size} /></i>;
 
+/** "Fri 1 to Tue 5 January", or "By Sun 31 January" for something with a last day. */
+export const whenOf = (item: Item, now: string) => `${item.plan?.by && !item.plan.done ? 'By ' : ''}${dates(item, now, item.time)}`;
+
+/** Text with the web addresses in it as links. */
+export const Linked = ({ text }: { text: string }) => text.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)])/).map((t, i) => (i % 2 ? <a className="link" key={i} href={t} target="_blank" rel="noopener noreferrer">{t.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a> : t));
+
 /** One plan, or one event from Google Calendar. */
 export function PlanCard({ item, now, google, short, onEdit }: { item: Item; now: string; google?: Combined; /** Only what matters today. */ short?: boolean; onEdit: (o: Occasion) => void }) {
   const { plan: o, event } = item, place = o?.place ?? event?.place, done = !!o && isDone(o, now), stage = o ? stageOf(o, now) : item.start <= now ? 'now' : 'soon';
@@ -28,20 +34,20 @@ export function PlanCard({ item, now, google, short, onEdit }: { item: Item; now
         : <div className="plan-day" aria-hidden="true">{format(item.start, { month: 'short' })}<b>{Number(item.start.slice(8))}</b></div>}
       <div className="plan-text">
         <h4>{item.title}</h4>
-        <p><KindSign look={lookOf(item)} size={14} />{dates(item, now, item.time)}{o?.yearly && ', every year'}</p>
+        <p><KindSign look={lookOf(item)} size={14} />{whenOf(item, now)}{o?.yearly && ', every year'}</p>
         {place && <p>{place}</p>}
-        {o?.note && !short && <p className="plan-note">{o.note}</p>}
+        {o?.note && !short && <p className="plan-note"><Linked text={o.note} /></p>}
         {!o && <p className="soft">From Google Calendar</p>}
       </div>
-      <div className="plan-side"><span className="pill" data-stage={stage}>{done ? 'Done' : stage === 'late' ? `${countdown(item, now).replace(' ago', '')} late` : countdown(item, now)}</span>
+      <div className="plan-side"><span className="pill" data-stage={stage}>{done ? 'Done' : o ? timeLeft(o, item, now) : countdown(item, now)}</span>
         {o && <button type="button" className="link" aria-label={`Edit ${o.name}`} onClick={() => onEdit(o)}>Edit</button>}</div>
       {o && todo.length > 0 && <div className="steps">{todo.map(t => <label key={t.i}><input type="checkbox" checked={t.ticked} onChange={() => saveOccasion(tickTodo(o, t.i, now))} /><span>{t.text}</span></label>)}</div>}
-      {o && google && stage !== 'over' && <InGoogle plan={o} google={google} />}
+      {o && google && stage !== 'over' && !done && <InGoogle plan={o} google={google} />}
     </article>
   );
 }
 
-function InGoogle({ plan, google }: { plan: Occasion; google: Combined }) {
+export function InGoogle({ plan, google }: { plan: Occasion; google: Combined }) {
   const state = google.inGoogle.get(plan.id);
   if (state === 'yes') return <p className="soft in-google"><Icon d="M5 12.5l4.5 4.5L19 7.5" size={16} />In Google Calendar</p>;
   if (state === 'no') return <p className="soft in-google">Not in Google Calendar. <button type="button" className="link" onClick={() => sendAgain(plan)}>Add it now</button></p>;

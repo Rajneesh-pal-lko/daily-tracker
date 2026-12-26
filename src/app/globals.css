@@ -359,8 +359,43 @@ p svg { vertical-align: -4px; }
 .finished h4 { text-decoration: line-through; opacity: .7; }
 .planned { position: absolute; top: 12%; left: 28%; right: 28%; height: 5px; border-radius: 3px; background: var(--c); box-shadow: 0 0 0 1.5px var(--card); }
 dialog .pair.time-place { grid-template-columns: 150px minmax(0, 1fr); margin-top: 14px; }
-.kinds .chip { padding-inline: 12px; }
+.kinds .chip { padding-inline: 12px; } input + .kinds { margin-top: 10px; }
 details li .btn { margin: 4px 8px 4px 0; min-height: 44px; }
+
+/* The Next list: things for later */
+.quick-line { display: flex; gap: 10px; }
+.quick .btn { flex: none; gap: 6px; }
+.band .quick { max-width: 920px; margin-top: 26px; }
+.band .quick input { min-height: 60px; border: 0; border-radius: 20px; padding-inline: 20px; font-size: 19px; background: var(--field-box); color: var(--ink); }
+.band .quick .btn { min-height: 60px; border-radius: 20px; padding-inline: 26px; background: var(--act, var(--dark)); color: var(--on-act, var(--on-dark)); }
+.band .quick .picker { margin-top: 12px; }
+.band .quick input::placeholder { color: color-mix(in srgb, var(--ink) 72%, var(--field-box)); opacity: 1; }
+.quick .picker span { flex: none; align-self: center; font-weight: 600; margin-right: 4px; }
+.sorts { margin-bottom: 26px; } .sorts i { width: 14px; height: 14px; border-radius: 4px; background: var(--c); }
+.cols.next { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; }
+.cols.next > .stack > * + * { margin-top: 36px; }
+.next summary, .stack > details > summary { font-size: 18px; }
+/* A line through time, with a dot where each week or month begins. */
+.timeline { margin: 16px 0 0 7px; border-left: 3px solid var(--line); padding-left: 22px; }
+.timeline section { position: relative; }
+.timeline section + section { margin-top: 24px; }
+.timeline section::before { content: ''; box-sizing: border-box; position: absolute; left: -32px; top: 3px; width: 17px; height: 17px; border-radius: 50%; background: var(--bg); border: 4px solid var(--ink); }
+.timeline [data-late]::before { border-color: light-dark(#b3261e, #ffab94); }
+.wish .plan-note .link { font-size: inherit; padding: 0; }
+.star { width: 44px; height: 44px; border: 0; background: none; border-radius: 50%; display: grid; place-items: center; color: var(--soft); margin: 0 -10px 0 auto; }
+.star[aria-pressed=true] { color: var(--ink); } .star[aria-pressed=true] path { fill: #ffc93c; }
+.wish-foot { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 4px; }
+.wish-foot .btn { min-height: 44px; }
+.wish { container-type: inline-size; }
+.ways { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+@container (max-width: 460px) { .ways { grid-template-columns: minmax(0, 1fr); } }
+.ways button { display: flex; gap: 12px; align-items: flex-start; text-align: left; border: 2px solid var(--line); border-radius: 18px; background: var(--bg); padding: 12px 14px; font-size: 14px; line-height: 1.35; }
+.ways svg { flex: none; } .ways b { display: block; font: 700 17px/1.3 var(--font-title), sans-serif; }
+.ways .likely { border-color: var(--ink); }
+.started { grid-template-columns: 64px minmax(0, 1fr) auto; }
+.wish-ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 14px; }
+.wish-ideas h2 { margin-top: 10px; } .wish-ideas .chip { text-align: left; }
+.next-up .steps { margin-top: 6px; } .next-up .quick { margin-top: 12px; }
 
 /* Habits and goals by how often */
 .views { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-top: 24px; }
@@ -450,6 +485,7 @@ dialog::backdrop { background: rgb(20 20 25 / .7); }
 #toast button { border: 0; background: none; color: var(--on-act, var(--pop)); font-weight: 700; min-height: 44px; }
 
 @media (min-width: 1700px) { .wrap { max-width: 1760px; } }
+@media (max-width: 1240px) { .cols.next { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1080px) { .cols, .cols.even, .cols.plans { grid-template-columns: minmax(0, 1fr); } .given { order: -1; } }
 @media (max-width: 860px) {
   .page { margin: 0; }
@@ -515,6 +551,10 @@ dialog::backdrop { background: rgb(20 20 25 / .7); }
   .bars b { white-space: nowrap; margin-inline: -8px; }
   .bars div:not(.top) b { visibility: hidden; }
   .pair { grid-template-columns: minmax(0, 1fr); }
+  .band .quick { margin-top: 18px; } .band .quick input { min-height: 54px; font-size: 16px; padding-inline: 16px; } .band .quick .btn { min-height: 54px; padding-inline: 18px; }
+  .timeline { padding-left: 16px; } .timeline section::before { left: -26px; }
+  .wish-foot { grid-column: 1 / -1; }
+  .sorts { flex-wrap: nowrap; overflow-x: auto; margin: -4px -16px 18px; padding: 4px 16px; scrollbar-width: none; } .sorts .chip { flex: none; }
   .hero:has(.plant-btn) { flex-direction: column; align-items: flex-start; }
   .tools { top: 12px; gap: 6px; } .tools button { padding: 0 13px; }
   .tag { max-width: 128px; padding: 3px 9px 4px; font-size: 12px; } .tag b { font-size: 13px; }
@@ -530,6 +570,7 @@ dialog::backdrop { background: rgb(20 20 25 / .7); }
   dialog { padding: 20px; }
 }
 @media (max-width: 480px) { nav { padding-inline: 3px; gap: 0; } nav button { font-size: 11.5px; letter-spacing: -.01em; } }
+@media (max-width: 350px) { nav button { font-size: 10.5px; } }
 @media (prefers-reduced-motion: no-preference) {
   .tapped .tile-text { transition: color .1s .12s; }
   .tapped .flood { animation: flood .42s cubic-bezier(.2, .7, .3, 1); }

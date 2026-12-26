@@ -5,14 +5,21 @@ import { occasionOp, removeOccasionOp, type Occasion } from './occasions';
 import { extrasOp, goalOp, readPlan, removeGoalOp, type Goal } from './plan';
 import { Tracker } from './tracker';
 import type { Habit } from './types';
+import { readWishes, wishOp, withTask, type Wish } from './wishes';
 
 export const tracker = new Tracker();
 
 /* Each of these starts from the newest copy of what it changes. */
-export const saveOccasion = (o: Occasion) => tracker.change(occasionOp(tracker.getState().data, o), 50);
+export function saveOccasion(o: Occasion, again?: number) {
+  const { data } = tracker.getState(), wish = readWishes(data).find(w => w.id === o.id);
+  tracker.change(wish ? wishOp(data, withTask(wish, o), again) : occasionOp(data, o, again), 50);
+}
 /** Puts it in Google Calendar once more, for when it was deleted there. */
-export const sendAgain = (o: Occasion) => tracker.change(occasionOp(tracker.getState().data, o, Date.now()), 50);
+export const sendAgain = (o: Occasion) => saveOccasion(o, Date.now());
 export const removeOccasion = (id: string) => tracker.change(removeOccasionOp(tracker.getState().data, id), 50);
+export const saveWish = (w: Wish) => tracker.change(wishOp(tracker.getState().data, w), 50);
+/** Its row is one of a plan. */
+export const removeWish = removeOccasion;
 export const saveGoal = (goal: Goal) => tracker.change(goalOp(tracker.getState().data, goal), 50);
 export const removeGoal = (id: string) => tracker.change(removeGoalOp(tracker.getState().data, id), 50);
 export const saveExtras = (habit: string, extras: Pick<Habit, 'monthly' | 'plant'>) => tracker.change(extrasOp(tracker.getState().data, habit, extras), 50);

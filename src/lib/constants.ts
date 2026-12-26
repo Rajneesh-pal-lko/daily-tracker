@@ -35,7 +35,8 @@ export const IDEAS = [
   { group: 'Break a habit', ideas: ['No sugar', 'No junk food', 'No smoking', 'Less social media'] },
 ];
 
-export const newId = () => 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+/** Ids sort by the time they were made. */
+export const newId = (at = Date.now()) => 'h' + at.toString(36) + Math.random().toString(36).slice(2, 7);
 
 export const newHabit = (name = ''): Habit => ({
   id: newId(), name, goal: 7, key: DEFAULT_KEY.map(k => ({ ...k })), why: '', reward: '', start: today(), archived: false,

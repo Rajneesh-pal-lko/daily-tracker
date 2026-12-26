@@ -119,7 +119,7 @@ test('sample data: every screen works and nothing is wider than the page', async
   page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
   await page.goto('./');
   await page.getByRole('button', { name: 'Try it with sample data' }).click();
-  for (const name of ['Today', 'Habits', 'Plans', 'Garden', 'Month', 'Year', 'Progress', 'Journal']) {
+  for (const name of ['Today', 'Habits', 'Next', 'Plans', 'Garden', 'Month', 'Year', 'Progress', 'Journal']) {
     await tab(page, name);
     await expect(page.getByRole('navigation').getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -466,7 +466,156 @@ test('Google Calendar: the steps for a sheet with the first script, and what to 
   await expect(page.getByText('Connected. Every plan goes to your Google Calendar')).toBeVisible();
 });
 
+test('next: a list is added at once, gets dates, and turns into a goal and a habit', async ({ page, context }) => {
+  const sheet = fakeSheet('tests/support/old/Code-1.gs');
+  await withGym(page, context, sheet);
+  await tab(page, 'Next');
+  const add = page.getByLabel('Add something for later'), dialog = page.getByRole('dialog'), someday = page.getByRole('region', { name: 'Someday' });
+  const card = (name: string) => page.getByRole('article', { name, exact: true });
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’s next'); // Today has the same field
+  await add.evaluate((el, list) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text', list);
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  }, '1- Finish the cloud course\n2- Learn how to add payments\n3- 15 min workout');
+  await expect(page.getByText('3 things added')).toBeVisible();
+  await expect(someday.getByRole('heading', { level: 4 })).toHaveText(['Finish the cloud course', 'Learn how to add payments', '15 min workout']);
+
+  await page.getByRole('group', { name: 'By when' }).getByRole('button', { name: /^This week/ }).click();
+  await add.fill('Send the form');
+  await add.press('Enter');
+  await expect(add).toHaveValue('');
+  await expect(page.getByRole('region', { name: 'Next 7 days' }).getByRole('article')).toContainText('To do, by Sun 27 December');
+  await expect(card('Send the form')).toContainText('5 days left');
+
+  /* A date and small steps for something that had none. */
+  await card('Learn how to add payments').getByRole('button', { name: 'Edit' }).click();
+  await dialog.getByRole('button', { name: 'My own date' }).click();
+  await dialog.getByLabel('Last day').fill('');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog.getByText('Choose a date, or pick Someday.')).toBeVisible();
+  await dialog.getByLabel('Last day').fill('2027-02-10');
+  await dialog.getByRole('button', { name: '+ Add a step' }).click();
+  await dialog.getByLabel('To do 1', { exact: true }).fill('Make a test account');
+  await dialog.getByRole('button', { name: '+ Add a step' }).click();
+  await dialog.getByLabel('To do 2', { exact: true }).fill('Take one test payment');
+  await dialog.getByLabel('Note').fill('Read https://example.com/docs first');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  const payments = card('Learn how to add payments');
+  await expect(payments).toContainText('To learn, by Wed 10 February 2027');
+  await expect(payments.getByRole('link', { name: 'example.com/docs' })).toHaveAttribute('href', 'https://example.com/docs');
+  await expect(payments.getByRole('link', { name: 'Add to Google Calendar' })).toHaveAttribute('href', /dates=20270210%2F20270211/);
+  await payments.getByLabel('Make a test account').check();
+
+  /* It becomes a goal, with everything that was known. */
+  await payments.getByRole('button', { name: 'Start Learn how to add payments' }).click();
+  await payments.getByRole('button', { name: /^A goal/ }).click();
+  await expect(dialog.getByLabel('I want to')).toHaveValue('Learn how to add payments');
+  await expect(dialog.getByLabel('Finish')).toHaveValue('2027-02-10');
+  await expect(dialog.getByRole('textbox', { name: 'Task 2' })).toHaveValue('Take one test payment');
+  await dialog.getByRole('button', { name: 'Plant it' }).click();
+  await expect(page.getByText('It is under Goals now.')).toBeVisible();
+  const started = page.getByRole('region', { name: 'Started' });
+  await expect(started.getByRole('article')).toContainText('A goal now, 50% grown');
+
+  /* And the workout a habit. */
+  await card('15 min workout').getByRole('button', { name: 'Start 15 min workout' }).click();
+  await expect(card('15 min workout').getByRole('group').getByRole('button').first()).toContainText('A habit');
+  await card('15 min workout').getByRole('button', { name: /^A habit/ }).click();
+  await expect(dialog.getByLabel('Track my')).toHaveValue('15 min workout');
+  await dialog.getByRole('button', { name: 'Save habit' }).click();
+  await expect(started.getByRole('article')).toHaveCount(2);
+  await saved(page);
+
+  /* The star brings something to Today, next to what has a date soon. */
+  await card('Finish the cloud course').getByRole('button', { name: 'Do Finish the cloud course first' }).click();
+  await tab(page, 'Today');
+  const next = page.getByRole('region', { name: 'What’s next' });
+  await expect(page.getByRole('region', { name: 'Coming up' }).getByRole('article')).toContainText('By Sun 27 December');
+  await expect(page.getByRole('article', { name: '15 min workout' })).toBeVisible();
+  await next.getByLabel('Finish the cloud course').click();
+  await expect(next.getByText('Finish the cloud course')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(next.getByText('Finish the cloud course')).toBeVisible();
+  await next.getByLabel('Add something for later').fill('Buy a desk lamp');
+  await next.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(next.getByRole('button', { name: 'See the list (3)' })).toBeVisible();
+  await saved(page);
+
+  /* Late, on another device: read back from the sheet, and finished among the plans. */
+  await page.clock.setFixedTime('2026-12-29T09:00:00');
+  await page.evaluate(() => localStorage.removeItem('dailytracker.data'));
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Plans for this day' }).getByRole('article')).toContainText('2 days late');
+  await tab(page, 'Plans');
+  await card('Send the form').getByRole('checkbox').check();
+  await expect(card('Send the form')).toContainText('Done');
+  await tab(page, 'Next');
+  await expect(someday.getByRole('article', { name: 'Buy a desk lamp' })).toContainText('To get');
+  await page.getByText('Done (1)').click();
+  await expect(card('Send the form')).toContainText('done on Tue 29 December');
+
+  /* Without the goal it is back on the list, with its date. */
+  await started.getByRole('button', { name: 'Open Learn how to add payments' }).click();
+  await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(payments).toContainText('43 days left');
+  await payments.getByRole('button', { name: 'Edit' }).click();
+  await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(payments).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(payments).toBeVisible();
+  await saved(page);
+  await tab(page, 'Journal');
+  await expect(page.getByText('No notes yet.')).toBeVisible();
+});
+
+test('next: with a date it is in Google Calendar until it is done, and a trip becomes a plan', async ({ page, context }) => {
+  const sheet = fakeSheet(), day = (n: number) => new Date(Date.now() + 19_800_000 + n * 864e5).toISOString().slice(0, 10), titles = () => sheet.calendar.events.map(e => e.title);
+  await open(context, sheet);
+  await connect(page, sheet.key());
+  await page.getByRole('button', { name: 'Gym', exact: true }).click();
+  await page.getByRole('button', { name: 'Start with 1 habit' }).click();
+  await tab(page, 'Next');
+  const dialog = page.getByRole('dialog'), card = (name: string) => page.getByRole('article', { name, exact: true });
+  await page.getByRole('region', { name: 'Ideas' }).getByRole('button', { name: 'See the mountains' }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await page.getByLabel('Add something for later').fill('Call the bank');
+  await page.getByRole('button', { name: 'More choices' }).click();
+  await expect(dialog.getByLabel('What is it?')).toHaveValue('Call the bank');
+  await dialog.getByRole('button', { name: 'My own date' }).click();
+  await dialog.getByRole('button', { name: 'Do it on' }).click();
+  await dialog.getByLabel('Day', { exact: true }).fill(day(4));
+  await dialog.getByLabel('Time').fill('11:00');
+  await dialog.getByRole('group', { name: 'Remind me' }).getByRole('button', { name: '1 hour before' }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(card('Call the bank')).toContainText('11 am');
+  await expect(card('Call the bank')).toContainText('In Google Calendar', { timeout: 15_000 });
+  expect(sheet.calendar.events[0]).toMatchObject({ title: 'Call the bank', reminders: [1020, 60] });
+
+  const event = sheet.calendar.events[0]!;
+  event.setTime(new Date(`${day(6)}T15:00:00+05:30`), new Date(`${day(6)}T16:00:00+05:30`));
+  await settings(page);
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await tab(page, 'Next');
+  await expect(card('Call the bank')).toContainText('3 pm');
+  await expect(card('Call the bank')).toContainText('in 6 days');
+  await card('Call the bank').getByRole('checkbox', { name: 'Call the bank is done' }).click();
+  await expect.poll(titles).toEqual([]);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(titles).toEqual(['Call the bank']);
+
+  await card('See the mountains').getByRole('button', { name: 'Start See the mountains' }).click();
+  await card('See the mountains').getByRole('button', { name: /^A plan/ }).click();
+  await expect(dialog.getByLabel('What is it?')).toHaveValue('See the mountains');
+  await dialog.getByLabel('First day').fill(day(9));
+  await dialog.getByLabel('Last day').fill(day(12));
+  await dialog.getByRole('button', { name: 'Save plan' }).click();
+  await expect(page.getByRole('region', { name: 'Started' }).getByRole('article')).toContainText('in 9 days');
+  await expect.poll(titles).toEqual(['Call the bank', 'See the mountains']);
+});
+
 test('garden: habits and goals grow in one place, can be watered there, and go back in time', async ({ page }) => {
+  await page.clock.setFixedTime('2026-12-22T10:00:00'); // on a Sunday the gym habit rests
   await page.goto('./');
   await page.getByRole('button', { name: 'Try it with sample data' }).click();
   await tab(page, 'Garden');
