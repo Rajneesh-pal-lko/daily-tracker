@@ -763,6 +763,7 @@ test('garden: 20 small flowers join into 4 big ones, and Undo splits them again'
   });
   await page.reload();
   await tab(page, 'Garden');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your garden'); // Today has a button for the same plant
   const walk = page.getByRole('button', { name: /^Walk: / }), dialog = page.getByRole('dialog');
   await walk.press('Enter');
   await expect(dialog).toContainText('19 small flowers. 1 more');
