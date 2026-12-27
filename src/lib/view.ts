@@ -1,6 +1,7 @@
 import { addDays } from './dates';
 import { isDate } from './notes';
 import { readOccasions } from './occasions';
+import { readPads } from './pads';
 import { isDaily, openDay, readPlan, realDays, withPlan, type View } from './plan';
 import { isMissed, periodOf } from './stats';
 import type { Day, Habit, TrackerData } from './types';
@@ -11,7 +12,7 @@ export function viewOf(data: TrackerData, now: string): View {
   const plan = readPlan(data), habits = withPlan(data.habits, plan);
   const plans = readOccasions(data), there = new Set([...plan.goals, ...habits.filter(h => !h.archived), ...plans].map(x => x.id));
   const wishes = readWishes(data).map(w => (w.grew && !there.has(w.grew.id) ? backOnList(w) : w));
-  return { ...data, log: withMissed(habits, realDays(data.log), now), plan, occasions: [...plans, ...tasksOf(wishes)], wishes, habits };
+  return { ...data, log: withMissed(habits, realDays(data.log), now), plan, occasions: [...plans, ...tasksOf(wishes)], wishes, pads: readPads(data), habits };
 }
 
 /** When the goal, habit or plan it became is gone, it is something for later again. */

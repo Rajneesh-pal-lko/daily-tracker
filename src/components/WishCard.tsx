@@ -11,6 +11,7 @@ import type { Notify } from './App';
 import { InGoogle, KindSign, LOOKS, Linked, whenOf } from './PlanCard';
 import { PlantArt } from './plants/PlantArt';
 import { Icon, paint } from './ui';
+import { PadButton, PadText } from './Workpad';
 
 /** How each kind looks. The icon says the same as the colour. */
 export const WISH_LOOKS: Record<WishKind, { name: string; to: string; color: string; icon: string; ideas: string[] }> = {
@@ -43,7 +44,8 @@ export function WishCard({ wish: w, item, now, google, onEdit, onStart, notify }
       </div>
       <div className="plan-side">{item?.plan && <span className="pill" data-stage={stageOf(item.plan, now)}>{timeLeft(item.plan, item, now)}</span>}</div>
       {w.todo.length > 0 && !done && <div className="steps">{w.todo.map((t, i) => <label key={i}><input type="checkbox" checked={!!t.done} onChange={() => saveWish(tickStep(w, i, now))} /><span>{t.text}</span></label>)}</div>}
-      {!done && <div className="wish-foot"><button type="button" className="btn alt" aria-expanded={open} aria-label={`Start ${w.name}`} onClick={() => setOpen(!open)}>Start it</button><button type="button" className="link" aria-label={`Edit ${w.name}`} onClick={onEdit}>{w.date ? 'Edit' : 'Edit or set a date'}</button>
+      <PadText id={w.id} />
+      {!done && <div className="wish-foot"><button type="button" className="btn alt" aria-expanded={open} aria-label={`Start ${w.name}`} onClick={() => setOpen(!open)}>Start it</button><button type="button" className="link" aria-label={`Edit ${w.name}`} onClick={onEdit}>{w.date ? 'Edit' : 'Edit or set a date'}</button><PadButton id={w.id} name={w.name} />
         {item?.plan && google && <InGoogle plan={item.plan} google={google} />}
         <button type="button" className="star" aria-pressed={!!w.first} aria-label={`Do ${w.name} first`} title="Do this first" onClick={() => saveWish({ ...w, first: !w.first })}><Icon d="M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z" size={22} /></button></div>}
       {open && !done && <div className="ways" role="group" aria-label={`Start ${w.name} as`}>{ways.map(g => (
@@ -66,7 +68,8 @@ export function StartedCard({ wish: w, plant, plan, streak, now, onOpen, notify 
         {share !== null && <div className="meter"><i style={{ width: `${share * 100}%` }} /></div>}
       </div>
       <div className="plan-side">{day && <span className="pill">{countdown(day, now)}</span>}</div>
-      <div className="wish-foot"><button type="button" className="link" aria-label={`Open ${name}`} onClick={onOpen}>Open the {w.grew!.as}</button><button type="button" className="link" aria-label={`${name} is finished`} onClick={tick}>Mark as finished</button></div>
+      <PadText id={w.id} />
+      <div className="wish-foot"><button type="button" className="link" aria-label={`Open ${name}`} onClick={onOpen}>Open the {w.grew!.as}</button><PadButton id={w.id} name={name} /><button type="button" className="link" aria-label={`${name} is finished`} onClick={tick}>Mark as finished</button></div>
     </article>
   );
 }

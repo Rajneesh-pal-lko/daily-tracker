@@ -614,6 +614,57 @@ test('next: with a date it is in Google Calendar until it is done, and a trip be
   await expect.poll(titles).toEqual(['Call the bank', 'See the mountains']);
 });
 
+test('workpad: written on a wish, kept in the sheet, and still there on the goal it becomes', async ({ page, context }) => {
+  const sheet = fakeSheet('tests/support/old/Code-1.gs'), net = await open(context, sheet);
+  await connect(page, sheet.key());
+  await page.getByRole('button', { name: 'Gym', exact: true }).click();
+  await page.getByRole('button', { name: 'Start with 1 habit' }).click();
+  await tab(page, 'Next');
+  const dialog = page.getByRole('dialog'), card = page.getByRole('article', { name: 'Learn payments' }), pad = dialog.getByRole('textbox', { name: 'Workpad' });
+  await page.getByLabel('Add something for later').fill('Learn payments');
+  await page.getByLabel('Add something for later').press('Enter');
+  await card.getByRole('button', { name: 'Workpad for Learn payments' }).click();
+  await dialog.getByRole('button', { name: '+ My strategy' }).click();
+  await expect(pad).toBeFocused();
+  await page.keyboard.type('One hour "each" evening\n=1+1 {x}, see https://example.com/docs');
+  await expect(pad).toHaveValue('My strategy:\nOne hour "each" evening\n=1+1 {x}, see https://example.com/docs');
+  await page.keyboard.press('Escape');
+  await expect(card.getByRole('link', { name: 'example.com/docs' })).toBeVisible();
+  await saved(page);
+
+  /* Undo brings back what was there before it was opened. */
+  await card.getByRole('button', { name: 'Workpad for Learn payments' }).click();
+  await pad.fill('');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(card).not.toContainText('One hour');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(card).toContainText('One hour "each" evening');
+
+  await card.getByRole('button', { name: 'Start Learn payments' }).click();
+  await card.getByRole('button', { name: /^A goal/ }).click();
+  await dialog.getByRole('button', { name: 'Plant it' }).click();
+  await expect(page.getByRole('region', { name: 'Started' })).toContainText('One hour "each" evening');
+  await saved(page);
+
+  /* Another device, and written without internet. */
+  await page.evaluate(() => localStorage.removeItem('dailytracker.data'));
+  await page.reload();
+  await goals(page);
+  await expect(card).toContainText('=1+1 {x}');
+  net.down = true;
+  await card.getByRole('button', { name: 'Workpad for Learn payments' }).click();
+  await pad.press('End');
+  await pad.pressSequentially('!');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('Not saved yet, retrying')).toBeVisible();
+  net.down = false;
+  await saved(page);
+  expect(sheet.log().filter(r => String(r[2]).startsWith('Workpad'))).toHaveLength(1);
+  expect(sheet.log().some(r => String(r[2]).includes('example.com/docs!'))).toBe(true);
+  await tab(page, 'Journal');
+  await expect(page.getByText('No notes yet.')).toBeVisible();
+});
+
 test('garden: habits and goals grow in one place, can be watered there, and go back in time', async ({ page }) => {
   await page.clock.setFixedTime('2026-12-22T10:00:00'); // on a Sunday the gym habit rests
   await page.goto('./');

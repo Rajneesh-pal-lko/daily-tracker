@@ -2,6 +2,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { today } from './dates';
 import { occasionOp, removeOccasionOp, type Occasion } from './occasions';
+import { padOp } from './pads';
 import { extrasOp, goalOp, readPlan, removeGoalOp, type Goal } from './plan';
 import { Tracker } from './tracker';
 import type { Habit } from './types';
@@ -20,6 +21,8 @@ export const removeOccasion = (id: string) => tracker.change(removeOccasionOp(tr
 export const saveWish = (w: Wish) => tracker.change(wishOp(tracker.getState().data, w), 50);
 /** Its row is one of a plan. */
 export const removeWish = removeOccasion;
+/** Called for every letter, so it waits for a pause before it goes to the sheet. */
+export const savePad = (id: string, text: string) => tracker.change(padOp(tracker.getState().data, id, text), 1200);
 export const saveGoal = (goal: Goal) => tracker.change(goalOp(tracker.getState().data, goal), 50);
 export const removeGoal = (id: string) => tracker.change(removeGoalOp(tracker.getState().data, id), 50);
 export const saveExtras = (habit: string, extras: Pick<Habit, 'monthly' | 'plant'>) => tracker.change(extrasOp(tracker.getState().data, habit, extras), 50);

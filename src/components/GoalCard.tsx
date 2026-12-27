@@ -8,6 +8,7 @@ import { mark } from '@/lib/stats';
 import { editGoal } from '@/lib/use-tracker';
 import { PlantArt } from './plants/PlantArt';
 import { Cross, Mark } from './ui';
+import { PadButton, PadText } from './Workpad';
 
 export const Drop = () => <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path d="M7 1C10 5 13 8 13 10.5A6 5.3 0 0 1 1 10.5C1 8 4 5 7 1z" fill="#4db2ff" /></svg>;
 
@@ -38,6 +39,8 @@ export function GoalCard({ goal, data, now, onEdit }: { goal: Goal; data: View; 
       {linked.length > 0 && <div className="links">{linked.map(h => <div key={h.id}><span>{h.name}</span><span className="recent" aria-hidden="true">{Array.from({ length: 7 }, (_, i) => addDays(now, i - 6)).map(d => <Mark key={d} mark={mark(h, data.log, d)} />)}</span></div>)}</div>}
       {goal.steps.length > 0 && <Steps goal={goal} round={round} now={now} />}
       {goal.reward && <p className="soft">{g.grown >= 1 ? 'You earned it: ' : 'Reward: '}{goal.reward}</p>}
+      <PadText id={goal.id} />
+      <PadButton id={goal.id} name={goal.name} />
     </article>
   );
 }

@@ -48,7 +48,7 @@ export interface Plan {
 }
 
 /** What the screens work with: the tracker, with the goals, the plans for a date and the Next list taken out of the log. */
-export type View = TrackerData & { plan: Plan; /** With everything from the Next list that has a date. */ occasions: Occasion[]; wishes: Wish[] };
+export type View = TrackerData & { plan: Plan; /** With everything from the Next list that has a date. */ occasions: Occasion[]; wishes: Wish[]; /** Id to what is on its workpad. */ pads: Record<string, string> };
 
 type Row = { goal: Goal } | { removed: string } | { habit: string; monthly: number; plant?: Plant };
 
@@ -94,7 +94,7 @@ export const withPlan = (habits: Habit[], plan: Plan): Habit[] => habits.map(h =
 /** The days that were really lived, without the ones that only hold goals and plans. */
 export const realDays = (log: TrackerData['log']) => Object.fromEntries(Object.entries(log).filter(([date]) => date > LAST_DAY));
 
-const ownerOf = (row: Json) => readGoal(row.goal)?.id ?? (text(row.removed) || text(row.habit));
+export const ownerOf = (row: Json) => readGoal(row.goal)?.id ?? (text(row.removed) || text(row.habit));
 const save = (data: TrackerData, id: string, intro: string, row: Row) => noteOp(data, id, intro, row, GOALS_FROM, ownerOf);
 export const goalOp = (data: TrackerData, goal: Goal) => save(data, goal.id, 'Goal', { goal });
 export const removeGoalOp = (data: TrackerData, id: string) => save(data, id, 'Removed goal', { removed: id });

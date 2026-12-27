@@ -5,6 +5,7 @@ import { newHabit, newId } from '@/lib/constants';
 import { freshPlant } from '@/lib/garden';
 import { CALENDAR_SCRIPT, combine } from '@/lib/calendar';
 import type { Kind, Occasion } from '@/lib/occasions';
+import { padIdOf } from '@/lib/pads';
 import type { Goal, Period } from '@/lib/plan';
 import { viewOf } from '@/lib/view';
 import { withMarkers } from '@/lib/palette';
@@ -28,6 +29,7 @@ import { Settings } from './Settings';
 import { SyncStatus } from './SyncStatus';
 import { Today } from './Today';
 import { WishDialog } from './WishDialog';
+import { Pads, Workpad } from './Workpad';
 import { Icon, Mark, Screen } from './ui';
 import { Year } from './Year';
 
@@ -61,6 +63,7 @@ export function App() {
   const [planting, setPlanting] = useState<{ goal: Goal; isNew: boolean; from?: Wish } | null>(null);
   const [planning, setPlanning] = useState<{ plan: Occasion; isNew: boolean; from?: Wish } | null>(null);
   const [wishing, setWishing] = useState<{ wish: Wish; isNew: boolean } | null>(null);
+  const [writing, setWriting] = useState<{ id: string; name: string } | null>(null);
   /* Whether other events from Google Calendar show here. Kept on this device. */
   const [events, setEvents] = useState(() => browserStore.get<boolean>('events') ?? true);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
@@ -87,6 +90,8 @@ export function App() {
   useEffect(() => {
     if (mode !== 'boot' && location.hash.startsWith('#connect=')) history.replaceState(null, '', location.pathname);
   }, [mode]);
+
+  const pads = useMemo(() => ({ textOf: (id: string) => data.pads[padIdOf(data.wishes, id)] ?? '', open: (id: string, name: string) => setWriting({ id: padIdOf(data.wishes, id), name }) }), [data.pads, data.wishes]);
 
   const go = (t: Tab | 'goals') => { location.hash = t; scrollTo(0, 0); };
   const pickDay = (d: string) => setPicked(d === now ? null : d);
@@ -135,7 +140,7 @@ export function App() {
   else screen = <Settings {...props} live={mode === 'live'} calendar={state.calendar} events={events} onEvents={on => { setEvents(on); browserStore.set('events', on); }} onLeave={leave} />;
 
   return (
-    <>
+    <Pads value={pads}>
       <header className={ready ? 'side' : 'side bare'}>
         <div className="brand"><span aria-hidden="true">{LOGO.map(k => <Mark key={k.color} mark={k} />)}</span>Daily tracker</div>
         {ready && <nav aria-label="Sections">{TABS.map(t => <button type="button" key={t.id} aria-current={t.id === tab ? 'page' : undefined} onClick={() => go(t.id)}><Icon d={t.icon} size={22} />{t.name}</button>)}</nav>}
@@ -147,7 +152,8 @@ export function App() {
       {planting && <GoalDialog key={planting.goal.id} {...planting} now={now} freshPlant={size => freshPlant(data, size)} habits={data.habits.filter(h => !h.archived)} onClose={() => setPlanting(null)} onSaved={started(planting.from, 'goal', planting.goal.id)} onAddHabit={() => { setPlanting(null); add(); }} notify={notify} />}
       {planning && <OccasionDialog key={planning.plan.id} {...planning} auto={!!state.calendar?.on} onClose={() => setPlanning(null)} onSaved={started(planning.from, 'plan', planning.plan.id)} notify={notify} />}
       {wishing && <WishDialog key={wishing.wish.id} {...wishing} now={now} auto={!!state.calendar?.on} onClose={() => setWishing(null)} notify={notify} />}
+      {writing && <Workpad key={writing.id} {...writing} text={data.pads[writing.id] ?? ''} onClose={() => setWriting(null)} notify={notify} />}
       {toast && <div id="toast" role="status"><span>{toast.text}</span>{toast.undo && <button type="button" onClick={() => { toast.undo?.(); setToast(null); }}>Undo</button>}</div>}
-    </>
+    </Pads>
   );
 }

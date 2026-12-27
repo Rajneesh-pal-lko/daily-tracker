@@ -4,6 +4,7 @@ import { format } from '@/lib/dates';
 import { countdown, dates, isDone, isTicked, stageOf, tickOccasion, tickTodo, timeLeft, type Kind, type Occasion } from '@/lib/occasions';
 import { saveOccasion, sendAgain } from '@/lib/use-tracker';
 import { Icon, paint } from './ui';
+import { PadButton, PadText } from './Workpad';
 
 /** How each kind of plan looks. The icon says the same as the colour. */
 export const LOOKS: Record<Kind, { name: string; many: string; color: string; icon: string }> = {
@@ -42,7 +43,8 @@ export function PlanCard({ item, now, google, short, onEdit }: { item: Item; now
       <div className="plan-side"><span className="pill" data-stage={stage}>{done ? 'Done' : o ? timeLeft(o, item, now) : countdown(item, now)}</span>
         {o && <button type="button" className="link" aria-label={`Edit ${o.name}`} onClick={() => onEdit(o)}>Edit</button>}</div>
       {o && todo.length > 0 && <div className="steps">{todo.map(t => <label key={t.i}><input type="checkbox" checked={t.ticked} onChange={() => saveOccasion(tickTodo(o, t.i, now))} /><span>{t.text}</span></label>)}</div>}
-      {o && google && stage !== 'over' && !done && <InGoogle plan={o} google={google} />}
+      {o && !short && <PadText id={o.id} />}
+      {o && (!short || google) && <div className="wish-foot">{!short && <PadButton id={o.id} name={o.name} />}{google && stage !== 'over' && !done && <InGoogle plan={o} google={google} />}</div>}
     </article>
   );
 }

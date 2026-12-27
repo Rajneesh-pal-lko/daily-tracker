@@ -1,5 +1,6 @@
 import { DEFAULT_KEY, MOODS } from './constants';
 import { addDays, parse, today } from './dates';
+import { padOp } from './pads';
 import { occasionOp, type Occasion } from './occasions';
 import { applyOp } from './ops';
 import { extrasOp, goalOp, type Goal, type Period } from './plan';
@@ -91,5 +92,11 @@ export function sampleData(now = today()): TrackerData {
   const data: TrackerData = { habits: rows.map(r => r.habit), log, url: '' };
   const planned = plans.reduce((d, p) => applyOp(d, occasionOp(d, p)), applyOp(data, extrasOp(data, 's6', { monthly: 8 })));
   const planted = goals.reduce((d, g) => applyOp(d, goalOp(d, g)), planned);
-  return wishes.reduce((d, w) => applyOp(d, wishOp(d, w)), planted);
+  const pads = [
+    ['g2', 'My strategy:\nThree easy runs a week, and one long run on Sunday. Add 1 km every second week, never two weeks in a row.\n\nWhat could stop me:\nRain, so keep one indoor workout ready.'],
+    ['w8', 'First steps:\n1. Read how test payments work\n2. Make one page with a Buy button\n3. Ask two friends to try it'],
+    ['p3', 'Beach on the first day, old town on the second. Leave one day empty.'],
+  ] as const;
+  const listed = wishes.reduce((d, w) => applyOp(d, wishOp(d, w)), planted);
+  return pads.reduce((d, [id, text]) => applyOp(d, padOp(d, id, text)), listed);
 }

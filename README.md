@@ -24,6 +24,7 @@ A daily habit tracker and journal. Mark each habit, colour your year square by s
 | `src/lib/plan.ts`, `rounds.ts`, `growth.ts` | Goals: how they are saved, when they start again, and how far each has grown |
 | `src/lib/occasions.ts`, `agenda.ts` | Plans for a date, such as a trip or a birthday, and how they are sorted. The code calls them occasions, because a `Plan` was already the list of goals |
 | `src/lib/wishes.ts` | The Next list: things to learn, do or get, with or without a date, and what each can become |
+| `src/lib/pads.ts` | The workpad of a goal, a plan or something on the Next list |
 | `src/lib/calendar.ts` | Google Calendar: the "Add" link, and putting what changed there together with the plans here |
 | `src/lib/notes.ts` | How goals, plans and the Next list are kept as text in the sheet |
 | `src/lib/garden.ts`, `species.ts` | What stands in the garden, how many flowers a habit has, and how its plants grow |
@@ -59,6 +60,7 @@ Screens only use the `TrackerStorage` interface. To add another home for the dat
 - The Next list holds what you want to learn, do or get. Nothing on it needs a date. It can also have a last day ("by 31 January") or be for one day, and then it shows as a task among the plans, on Today and in Google Calendar until it is done.
 - When you start something from the list it becomes a goal, a habit or a plan, and the list shows how that is going. If you remove that goal, habit or plan later, it is back on the list. Paste several lines at once to add them all.
 - The Next list is saved in the same rows as the plans, so no other script is needed.
+- Every goal, plan and thing on the Next list has a workpad for your strategy and ideas, up to 20,000 letters. It is kept as you write, in a row of its own next to the goals in the Log tab, and works with any version of the script. It stays with something from the Next list when that becomes a goal, a habit or a plan, and it is never sent to Google Calendar.
 - Rest days never count against you.
 
 ## Connect your Google Sheet
