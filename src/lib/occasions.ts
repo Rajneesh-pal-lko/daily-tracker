@@ -1,4 +1,4 @@
-import { plural } from './constants';
+import { newId, plural } from './constants';
 import { addDays, format, parse } from './dates';
 import { GOALS_FROM, PLANS_FROM, isDate, list, noteOp, parseNote, text, type Json } from './notes';
 import type { TrackerData } from './types';
@@ -88,6 +88,12 @@ const byStart = (a: Occasion, b: Occasion) => (a.start + a.time + a.id < b.start
 export const ownerOf = (row: Json) => readOccasion(row.plan)?.id ?? text(row.removed);
 export const occasionOp = (data: TrackerData, plan: Occasion, again?: number) => noteOp(data, plan.id, 'Plan', { plan, event: { ...entryOf(plan), ...(again ? { again } : {}) } }, PLANS_FROM, ownerOf);
 export const removeOccasionOp = (data: TrackerData, id: string) => noteOp(data, id, 'Removed plan', { removed: id }, PLANS_FROM, ownerOf);
+
+/** Tasks for one day, in the order they were written. There is no evening before for something that is due today. */
+export const newTasks = (names: string[], day: string, now: string): Occasion[] => {
+  const at = Date.now();
+  return names.map((name, i) => ({ id: newId(at + i), kind: 'task', name, start: day, end: day, time: '', place: '', note: '', yearly: false, remind: day > now ? ['eve'] : [], todo: [] }));
+};
 
 /* ---------- dates ---------- */
 

@@ -19,14 +19,15 @@ import { Drop, Steps } from './GoalCard';
 import { KindSign, PlanCard } from './PlanCard';
 import { PlantArt } from './plants/PlantArt';
 import { QuickAdd } from './QuickAdd';
+import { Tasks } from './Tasks';
 import { WISH_LOOKS } from './WishCard';
 import { Arrows, Chip, Face, Icon, Mark, Screen, Sign, paint, wordOf } from './ui';
 
 /** Plans up to this many days away show on Today. */
 const SOON = 14;
 
-export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGarden, google, onPlans, onEditPlan, onNext, notify }: {
-  data: View; now: string; date: string; onDate: (d: string) => void; onAdd: () => void; onManage: () => void; onGoals: () => void; onGarden: () => void; google: Combined; onPlans: () => void; onEditPlan: (o: Occasion) => void; onNext: () => void; notify: Notify;
+export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGarden, google, onPlans, onEditPlan, onAddTask, onNext, notify }: {
+  data: View; now: string; date: string; onDate: (d: string) => void; onAdd: () => void; onManage: () => void; onGoals: () => void; onGarden: () => void; google: Combined; onPlans: () => void; onEditPlan: (o: Occasion) => void; onAddTask: (name: string, day: string) => void; onNext: () => void; notify: Notify;
 }) {
   const [watered, setWatered] = useState<{ id: string; n: number } | null>(null);
   const all = data.habits.filter(h => !h.archived), day = data.log[date];
@@ -41,11 +42,11 @@ export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGar
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday(date), i));
   const soon = data.plan.goals.filter(g => (g.period === 'day' || g.period === 'week') && g.start <= now && !isOver(g, now)).map(goal => ({ goal, r: allRounds(goal, data.habits, data.log, now) }));
 
-  /* What is on this day, and a task that is late, comes before the habits. The next days come after them. */
+  /* What is on this day comes before the habits, and the next days after them. Tasks have a list of their own, with those that are late on top. */
   const { next } = ahead(google.occasions, google.others, now), late = next.filter(i => i.plan && i.end < now);
-  const onDay = date === now ? [...late, ...between(google.occasions, google.others, now, now)] : between(google.occasions, google.others, date, date);
-  const coming = next.filter(i => i.start > now && i.start <= addDays(now, SOON)).slice(0, 4);
-  const open = data.wishes.filter(isOpen), shown = new Set([...onDay, ...coming].map(i => i.plan?.id)), first = open.filter(w => w.first && !shown.has(w.id)).sort(byTurn).slice(0, 3);
+  const isTask = (i: (typeof next)[number]) => i.plan?.kind === 'task', here = date === now ? [...late, ...between(google.occasions, google.others, now, now)] : between(google.occasions, google.others, date, date), onDay = here.filter(i => !isTask(i)), tasks = here.filter(isTask);
+  const later = next.filter(i => i.start > now && i.start <= addDays(now, SOON)), coming = later.filter(i => !isTask(i)).slice(0, 4), tasksLater = later.filter(isTask);
+  const open = data.wishes.filter(isOpen), shown = new Set([...here, ...coming, ...tasksLater].map(i => i.plan?.id)), first = open.filter(w => w.first && !shown.has(w.id)).sort(byTurn).slice(0, 3);
   const card = (i: (typeof next)[number]) => <PlanCard key={i.key} item={i} now={now} short onEdit={onEditPlan} />;
 
   if (!all.length) return <Screen title="What do you want to track?" text="Pick two or three to start. Small and steady works best, and you can add more any time."><FirstHabits onAdd={onAdd} /></Screen>;
@@ -78,6 +79,7 @@ export function Today({ data, now, date, onDate, onAdd, onManage, onGoals, onGar
         {date === now && missing > 0 && <div className="nudge"><span>{missing === 1 ? 'One square is' : `${missing} squares are`} still blank from yesterday. Tomorrow {missing === 1 ? 'it counts' : 'they count'} as not done.</span><button type="button" className="link" onClick={() => onDate(yesterday)}>Fill in yesterday</button></div>}
         {date === now && ended.length > 0 && <div className="nudge"><span>{ended.map(h => `${h.name}: ${standingOf(h, data.log, periodOf(h, yesterday)).done} of ${h.monthly ?? h.goal} last ${h.monthly ? 'month' : 'week'}`).join('. ')}. Tomorrow {ended.length === 1 ? 'that counts' : 'those count'} as not done.</span><button type="button" className="link" onClick={() => onDate(yesterday)}>Fill in what you forgot</button></div>}
         {onDay.length > 0 && <section aria-label="Plans for this day"><div className="head"><h2>{date === now ? 'Plans for today' : 'Plans for this day'}</h2><button type="button" className="link" onClick={onPlans}>See all plans</button></div><div className="plan-list wide">{onDay.map(card)}</div></section>}
+        <Tasks items={tasks} later={date === now ? tasksLater : []} date={date} now={now} onEdit={onEditPlan} onMore={onAddTask} onAll={onPlans} notify={notify} />
         <section aria-label="Habits">
           <div className="head"><h2>{!habits.length ? 'Nothing to colour in yet' : marked === habits.length ? 'All coloured in. Well done.' : `${marked} of ${habits.length} coloured in`}</h2><button type="button" className="link" onClick={onManage}>Edit habits</button></div>
           <div className="tiles">

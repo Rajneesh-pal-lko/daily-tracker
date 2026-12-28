@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calendarLink, combine, readCalendar } from '@/lib/calendar';
 import { emptyData, applyOp } from '@/lib/ops';
-import { countdown, current, dates, entryOf, isDone, minutesBefore, occasionOp, occurrences, readOccasions, removeOccasionOp, stageOf, tickOccasion, tickTodo, isTicked, type Occasion } from '@/lib/occasions';
+import { countdown, current, dates, entryOf, isDone, minutesBefore, newTasks, occasionOp, occurrences, readOccasions, removeOccasionOp, stageOf, tickOccasion, tickTodo, isTicked, type Occasion } from '@/lib/occasions';
 import { goalOp, type Goal } from '@/lib/plan';
 import { viewOf } from '@/lib/view';
 import type { Op } from '@/lib/types';
@@ -69,6 +69,15 @@ describe('plans for a date', () => {
     expect(q(plan({ place: 'Goa & beach', todo: [{ text: 'Tickets' }] }))).toMatchObject({ action: 'TEMPLATE', text: 'Goa', dates: '20261230/20270104', location: 'Goa & beach', details: 'To do before:\n• Tickets\n\nhttps://site.example/' });
     expect(q(oneDay({ time: '23:30' }))).toMatchObject({ dates: '20270105T233000/20270106T003000' });
     expect(q(birthday())).toMatchObject({ dates: '19900105/19900106', recur: 'RRULE:FREQ=YEARLY' });
+  });
+});
+
+describe('tasks for a day', () => {
+  it('keep the order they were written in, and remind only when there still is an evening before', () => {
+    const [a, b] = newTasks(['b', 'a'], '2026-12-23', '2026-12-22');
+    expect(a).toMatchObject({ kind: 'task', name: 'b', start: '2026-12-23', end: '2026-12-23', remind: ['eve'] });
+    expect(a!.id < b!.id).toBe(true);
+    expect(newTasks(['x'], '2026-12-22', '2026-12-22')[0]!.remind).toEqual([]);
   });
 });
 

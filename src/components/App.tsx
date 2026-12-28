@@ -128,7 +128,7 @@ export function App() {
         <div className="chips"><button type="button" className="btn" onClick={() => tracker.retry()}>Try again</button><button type="button" className="btn alt" onClick={leave}>Connect again</button></div></div>}
     </Screen>
   );
-  else if (tab === 'today') screen = <Today {...props} date={picked ?? now} onDate={pickDay} onAdd={() => add()} onManage={() => go('habits')} onGoals={() => go('goals')} onGarden={() => go('garden')} google={google} onPlans={() => go('plans')} onEditPlan={editPlan} onNext={() => go('next')} notify={notify} />;
+  else if (tab === 'today') screen = <Today {...props} date={picked ?? now} onDate={pickDay} onAdd={() => add()} onManage={() => go('habits')} onGoals={() => go('goals')} onGarden={() => go('garden')} google={google} onPlans={() => go('plans')} onEditPlan={editPlan} onAddTask={(name, day) => addPlan(day, 'task', { name })} onNext={() => go('next')} notify={notify} />;
   else if (tab === 'next') screen = <Next {...props} google={google} onEdit={editWish} onAdd={wish => setWishing({ wish, isNew: true })} onStart={start} onEditGoal={editGoal} onEditHabit={edit} onEditPlan={editPlan} notify={notify} />;
   else if (tab === 'plans') screen = <Plans google={google} now={now} canConnect={oldScript} onConnect={() => go('settings')} onAdd={addPlan} onEdit={editPlan} />;
   else if (tab === 'habits') screen = <Habits {...props} view={hash === 'goals' ? 'goals' : 'habits'} onView={go} onAdd={add} onEdit={edit} onAddGoal={plant} onEditGoal={editGoal} />;
